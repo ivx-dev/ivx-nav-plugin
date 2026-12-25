@@ -96,6 +96,26 @@ TestCase {
         compare(calls.map(c => c[0]), ["preview", "start", "stop"])
         compare(calls[0][1].place, "p7"); compare(calls[1][1].number, 5)
     }
+    function test_without_maps_it_says_so() {
+        const pane = made(panes, { phase: "browsing", fix: "valid", maps: false })
+        pane.width = 455
+        compare(findChild(pane, "say").text, "No maps installed")
+        pane.width = 910
+        verify(findChild(pane, "fault").visible)
+        compare(findChild(made(cards, { phase: "browsing", fix: "none", maps: false }), "road").text, "No maps installed")
+        pane.width = 455
+        pane.model.state = { phase: "browsing", fix: "valid", maps: true }
+        compare(findChild(pane, "say").text, "No destination")
+    }
+    function test_no_signs_over_the_search() {
+        const pane = made(panes)
+        pane.closable = true
+        verify(findChild(pane, "close").visible)
+        pane.place.search.open()
+        verify(!findChild(pane, "close").visible)
+        pane.place.search.close()
+        verify(findChild(pane, "close").visible)
+    }
     function test_signs() {
         const pane = made(panes)
         pane.closable = pane.foldable = true

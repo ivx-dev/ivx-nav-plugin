@@ -18,5 +18,5 @@ Item {
         state: service.state; route: service.route; style: service.style
         onAsked: (what, value) => service.ask(what, value)
     }
-    Signs { foldable: pane.foldable; closable: pane.closable; cornered: pane.cornered; onFold: pane.fold(); onClose: pane.close() }
+    Signs { visible: !place.search.visible; foldable: pane.foldable; closable: pane.closable; cornered: pane.cornered; onFold: pane.fold(); onClose: pane.close() }
 }

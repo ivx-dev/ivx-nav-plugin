@@ -99,7 +99,7 @@ std::optional<NavigationState> NavigationInView::read(Ref& plugin) {
 QVariantMap NavigationInView::map(const State& s) {
     QVariantMap m{{"phase", word(s.phase)}, {"fix", word(s.fix)}, {"planning", s.planning}, {"found", s.found}, {"simulated", s.simulated},
                   {"preview", s.phase == NAV_PREVIEW ? s.preview : 0}, {"way", s.phase == NAV_BROWSING ? 0 : s.preview},
-                  {"destination", QString::fromUtf8(s.destination_name)}};
+                  {"destination", QString::fromUtf8(s.destination_name)}, {"maps", s.maps[0] != 0}};
     const bool somewhere = s.fix == NAV_FIX_VALID || s.fix == NAV_FIX_EXPIRED;
     if (somewhere) {
         m["latitude"] = s.latitude;

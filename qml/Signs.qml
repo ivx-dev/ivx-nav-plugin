@@ -2,7 +2,7 @@ import QtQuick
 import Navigation.Items
 
 // The shell's two wishes that a view without a head draws itself: away to the edge, and closed. In the upper corners; where
-// those have the shell's own signs, under them.
+// those have the shell's own signs, under them. Not over the search, which has a way back of its own.
 Item {
     id: signs
     property bool foldable: false

@@ -16,5 +16,5 @@ Item {
         state: service.state; route: service.route; style: service.style
         onAsked: (what, value) => service.ask(what, value)
     }
-    Signs { closable: panel.closable; onClose: panel.close() }
+    Signs { visible: !place.search.visible; closable: panel.closable; onClose: panel.close() }
 }

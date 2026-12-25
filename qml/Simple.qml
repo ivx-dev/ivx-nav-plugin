@@ -59,7 +59,7 @@ Item {
         Label {
             objectName: "say"
             width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-            text: parent.there ? "You have arrived" : view.state.problem ? Guide.problem(view.state.problem) : "No destination"
+            text: parent.there ? "You have arrived" : view.state.maps === false ? "No maps installed" : view.state.problem ? Guide.problem(view.state.problem) : "No destination"
             font.pixelSize: 30; font.weight: Font.Bold
         }
         Label {
