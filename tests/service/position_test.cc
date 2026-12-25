@@ -208,6 +208,27 @@ int main(int, char** argv) {
     CHECK(behind != ahead);
     std::printf("PASS PO-07 the way is left: a new one by itself, one alone; it begins where the car is heading (%u m, %u m)\n", ahead, behind);
 
+    // ---- Turned round on the way itself: it never stands beside it, and goes on away from the next turn.
+    const auto onward = now().route_revision;
+    const auto drive = [&](double by, int steps, int heading) {
+        for (int i = 0; i < steps && now().route_revision == onward; ++i) {
+            car.set({true, north += by, 10.7480, heading, 24, "THREE_D"});
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        }
+    };
+    north = 59.9125;
+    drive(-0.00006, 20, 180);
+    const auto furthest = now().travelled_m;
+    CHECK(furthest > 100 && furthest < 160);
+    drive(0.00006, 4, 0);       // 27 m back, as a receiver may say of a car that stands: nothing
+    drive(0, 14, 180);
+    CHECK(now().route_revision == onward);
+    drive(0.00006, 40, 0);
+    s = until([](const auto& n) { return !n.planning; });
+    std::fprintf(stderr, "turned round after %u m: at %.5f %u new\n", furthest, north, s.route_revision - onward);
+    CHECK(s.route_revision == onward + 1 && s.phase == NAV_GUIDING && north < 59.9127);    // before it left the old way at its beginning
+    std::puts("PASS PO-08 the car turns round on its way: a new one by itself, from where it is heading");
+
     end();
     std::ifstream in(log);
     const std::string text{std::istreambuf_iterator<char>(in), {}};

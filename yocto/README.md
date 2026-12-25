@@ -61,7 +61,14 @@ usual 1 GiB the process may be ended at a route. The bound that counts is the me
    `./demo car gpx /bigdata/work/nav/drives/brasov.gpx` (ivx `integration/emu`; made up, 5.3 km, 8 minutes). The keyboard goes, the
    results stay; tap the first, Start: turns and the map follow. About 75 MB resident.
 7. End the process (`kill -9`) while it guides: it is back within seconds and goes on guiding. The destination is in the list.
-8. No place in the journal: `journalctl -b | grep -ciE 'bartolomeu|45\.6[0-9]'` is 0.
+8. No place in the journal: the drive's own places, to three figures, and what was searched. On this machine:
+
+   ```sh
+   places=$( (grep -oE '(lat|lon)="[0-9]+\.[0-9]{3}' brasov.gpx | cut -d'"' -f2 | sed 's/\./\\./'; echo bartolomeu) | sort -u | paste -sd'|')
+   ssh ... 'journalctl -b -o cat; cat /tmp/theia/*' | grep -iP "(?<![0-9:])($places)"
+   ```
+
+   shows nothing. (`45\.6` alone also counts times of day, 16:14:45.651.) A line that is shown is read: a place, or a number that is none.
 
 ## What may go wrong
 

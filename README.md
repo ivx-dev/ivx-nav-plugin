@@ -126,7 +126,7 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `apps/NavigationPlugin/impl/` | the process, its router, its stand-ins |
 | `tests/service/navigation_test.cc` | of the stand-ins: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03 |
 | `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-11, on an invented town (`town.py`, `town/`) |
-| `tests/service/position_test.cc` | PO-01 to PO-07: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
+| `tests/service/position_test.cc` | PO-01 to PO-08: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
 | `tests/service/look.cc` | names looked for in a bundle, for measuring |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |

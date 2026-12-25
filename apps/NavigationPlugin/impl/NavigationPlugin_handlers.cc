@@ -61,6 +61,7 @@ constexpr int Driving = 5;        // km/h; slower, the heading says little
 constexpr double LeftIt = 50;     // metres beside it: the way is left,
 constexpr auto LeftFor = std::chrono::seconds(3);   // after this long,
 constexpr double Since = 50;      // and as many metres from where the last way was asked for: a car that stands gets no new ones
+constexpr uint32_t Back = 50;     // metres behind the furthest that it was: it has turned round, and drives the way backwards
 constexpr double OnTheWay = 40;   // metres beside it, and still on it
 
 // The tests' way: along the first road to the destination's longitude, then along the second to it.
@@ -148,13 +149,19 @@ void advance(NavigationPluginState& s) {
     if (s.resume && !s.planning) return plan(s, system_navigation_NavPlace(*s.resume), true);
     if (!s.guiding) return;
     const auto [is, off] = along(s.route, s.at, s.travelled);
-    if (off > LeftIt) {  // no progress and no prompt of a way that the car is not on
+    const bool back = is + Back < s.furthest;
+    if (off > LeftIt || back) {  // no progress and no prompt of a way that the car is not on, or drives backwards
         if (!s.beside) s.beside = Clock::now();
-        if (!s.planning && Clock::now() - *s.beside >= LeftFor && length(s.at, s.plannedFrom) > Since) plan(s, system_navigation_NavPlace(s.route.to), true);
+        // Who drives back has driven there: also near the place where the last way was asked for.
+        if (!s.planning && Clock::now() - *s.beside >= LeftFor && (back || length(s.at, s.plannedFrom) > Since)) {
+            s.beside = Clock::now();  // no way: asked again after as long
+            plan(s, system_navigation_NavPlace(s.route.to), true);
+        }
         return;
     }
     s.beside.reset();
     s.travelled = std::min(is, s.route.metres);
+    s.furthest = std::max(s.furthest, s.travelled);
     if (s.route.metres - s.travelled <= Near) {
         s.arrived = true;
         s.guiding = false;
@@ -348,7 +355,7 @@ void planned(NavigationPluginState& s, Planned p) {
         s.goesOn->held();
     }
     ++s.routeRevision;
-    s.travelled = 0;
+    s.travelled = s.furthest = 0;
     advance(s);
 }
 
@@ -547,7 +554,7 @@ NavigationAnswer NavigationPlugin::handle_call(const NavStart& m, NavigationPlug
         if (s.planner) s.planner->forget();
     }
     ++s.routeRevision;
-    s.travelled = 0;
+    s.travelled = s.furthest = 0;
     if (!s.goesOn->keep("") || !s.goesOn->keep(written(s.route.to))) log().warn("guidance would not go on after a crash: its file cannot be written");
     s.places->went(s.route.to);
     placed(*this, s);

@@ -59,13 +59,13 @@ struct NavigationPluginState {
     system_navigation_NavPlace asked{};
     system_navigation_NavProblem problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
     bool guiding = false, arrived = false;
-    // Beside the way: since when, and from where the last one was asked for.
+    // Beside the way, or on it backwards: since when, and from where the last one was asked for.
     std::optional<Clock::time_point> beside;
     Point plannedFrom;
     // What goes on after a crash: the destination, and here what the process before was guiding to, until there is a fix.
     std::unique_ptr<ivx::plugin::Kept> goesOn;
     std::optional<system_navigation_NavPlace> resume;
-    uint32_t routeRevision = 0, travelled = 0;
+    uint32_t routeRevision = 0, travelled = 0, furthest = 0;  // furthest: that it has been on this route
     std::vector<Waiting> prompts;
     std::set<std::pair<uint32_t, uint32_t>> prompted;  // route revision, manoeuvre
     // The car, as its stand-in told it.
