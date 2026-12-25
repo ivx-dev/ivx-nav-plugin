@@ -15,6 +15,7 @@ drive, the presenter's service by its stand-ins. Aarch64 is not built yet.
 
     maps/build.sh                                # Andorra's maps, once
     ./build.sh && build/nav-host                 # --help. Space stops, L loses the position, O the whole way, F follows
+    scripts/on-gpu build/nav-host --seconds 14    # measures on the Intel GPU, no window
     build/nav-host --width 455 --light; build/nav-host --browse; build/nav-host --map town    # town: invented, no maps
     scripts/ci host; scripts/ci views            # all tests, offline, no window on your display
 
@@ -37,7 +38,7 @@ element by element (`THIRD_PARTY_LICENSES.md`). What differs:
 |---|---|
 | no top and bottom bar; the margins count from the pane's edge | the shell has its own |
 | manoeuvre card and search begin 104 from the side | the shell's two signs in the upper corners |
-| 455 and 439: "Then" and the zoom buttons are left out, the vehicle stands lower; 640: the search is a round button | no room; a pinch zooms |
+| 455 and 439: "Then" and the zoom buttons are left out, the vehicle stands lower, the search is a round button under the manoeuvre card while guiding; 640: a round button beside it | no room; a pinch zooms |
 | no buttons for trails and recording | a record of where the car went: not kept until the owner says so |
 | no button for the voice | who speaks is not decided |
 | the search's first line above both halves; under 880 the list alone, no keyboard | the corners; no room |

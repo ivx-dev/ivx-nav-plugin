@@ -1,0 +1,22 @@
+#!/bin/bash
+# on-gpu CMD...: runs it on the Intel GPU with no window on any display, in a Wayland compositor without an output (it asks
+# for 40 frames a second). For measuring: scripts/on-gpu build/nav-host --width 455 --seconds 14
+# The program's log must name the GPU; `llvmpipe` there means the processor drew. WESTON: an unpacked weston 9.
+set -eu
+W=${WESTON:-/bigdata/work/nav/weston/usr}; L=$W/lib/x86_64-linux-gnu
+if [ -z "${ON_GPU_INSIDE:-}" ]; then   # with only the Intel nodes in sight: Mesa stops at the other card otherwise
+  see=(--dev-bind / / --tmpfs /dev/dri)
+  for n in /sys/class/drm/renderD* /sys/class/drm/card?; do
+    [ "$(basename "$(readlink "$n/device/driver")")" = i915 ] && see+=(--dev-bind "/dev/dri/${n##*/}" "/dev/dri/${n##*/}")
+  done
+  ON_GPU_INSIDE=1 exec bwrap "${see[@]}" --die-with-parent "$0" "$@"
+fi
+R=$(mktemp -d); trap 'kill ${w:-} 2>/dev/null || true; rm -rf "$R"' EXIT
+export XDG_RUNTIME_DIR=$R __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json; unset DISPLAY
+printf '[core]\nidle-time=0\n' > "$R/weston.ini"
+WESTON_MODULE_MAP="headless-backend.so=$L/libweston-9/headless-backend.so;gl-renderer.so=$L/libweston-9/gl-renderer.so;kiosk-shell.so=$L/weston/kiosk-shell.so" \
+  LD_LIBRARY_PATH=$L:$L/weston "$W/bin/weston" -B headless-backend.so --use-gl --shell=kiosk-shell.so --socket=nav \
+  --width=1280 --height=400 -c "$R/weston.ini" > "$R/log" 2>&1 & w=$!
+for _ in $(seq 50); do [ -S "$R/nav" ] && break; sleep 0.1; done
+[ -S "$R/nav" ] || { cat "$R/log" >&2; exit 4; }
+WAYLAND_DISPLAY=nav QT_QPA_PLATFORM=wayland QT_WAYLAND_DISABLE_WINDOWDECORATION=1 "$@"

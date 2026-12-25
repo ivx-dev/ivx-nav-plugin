@@ -72,15 +72,14 @@ Item {
         width: panel.narrow ? panel.width - 40 : Math.min(380, panel.width - 2 * panel.side - 56 - 12)
     }
 
-    // Search: a round button where the manoeuvre card leaves no room for its words
+    // Search: a round button where the manoeuvre card leaves no room for its words; narrow, below that card at the left
     Tile {
         id: pill
         objectName: "search"
-        readonly property bool small: !panel.roomy && !panel.narrow
-        visible: !(panel.narrow && !panel.corner.height && panel.guiding)
-        anchors.right: parent.right
-        anchors.rightMargin: panel.side
-        y: panel.narrow ? 4 : 16
+        readonly property bool below: panel.narrow && turn.visible
+        readonly property bool small: below || (!panel.roomy && !panel.narrow)
+        x: below ? 20 : panel.width - panel.side - width
+        y: below ? turn.y + turn.height + 8 : panel.narrow ? 4 : 16
         width: small ? 56 : Math.min(300, panel.width - 2 * panel.side)
         height: 56
         radius: 28
