@@ -115,6 +115,7 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-09, on an invented town (`town.py`, `town/`) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
 | `tests/service/look.cc` | names looked for in a bundle, for measuring |
+| `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
 
 ```sh
 scripts/bazel test --lockfile_mode=error //tests/service:all
