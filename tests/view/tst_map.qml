@@ -25,7 +25,7 @@ TestCase {
         tryCompare(pane.map.canvas, "moving", false, 3000)
     }
     function settled() { tryCompare(pane.map.canvas, "moving", false, 3000); wait(450) }        // and its movements ended
-    function test_vehicle_stands_at_its_anchor_data() { return [{ tag: "640", w: 640 }, { tag: "910", w: 910 }, { tag: "1280", w: 1280 }] }
+    function test_vehicle_stands_at_its_anchor_data() { return [{ tag: "910", w: 910 }, { tag: "1280", w: 1280 }] }
     function test_vehicle_stands_at_its_anchor(row) {
         pane.width = row.w
         drive.metres = 700

@@ -38,8 +38,7 @@ element by element (`THIRD_PARTY_LICENSES.md`). What differs:
 |---|---|
 | no top and bottom bar; the margins count from the pane's edge | the shell has its own |
 | manoeuvre card and search begin 104 from the side | the shell's two signs in the upper corners |
-| in a third of the screen (455, 439) there is no map: turn by turn, `Simple.qml`, laid out by us from its parts, larger | the owner: "if navigation is just on 1/3 screen, it's presenting turn-by-turn navigation" (25 December 2026) |
-| 640: the search is a round button | no room |
+| in a third of the screen (the pane's first step, 455 or 640, and the middle's 439) there is no map: turn by turn, `Simple.qml`, laid out by us from its parts, larger | the owner: "if navigation is just on 1/3 screen, it's presenting turn-by-turn navigation" (25 December 2026) |
 | no buttons for trails and recording | a record of where the car went: not kept until the owner says so |
 | no button for the voice | who speaks is not decided |
 | the search's first line above both halves; under 880 wide the list alone, no keyboard | the corners; no room |

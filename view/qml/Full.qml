@@ -1,6 +1,6 @@
 import QtQuick
 
-// Godwit's apps/NavApp.qml from 640 wide on. Its margins and sizes are kept; what differs, and why, is in README.md.
+// Godwit's apps/NavApp.qml from 894 wide on. Its margins and sizes are kept; what differs, and why, is in README.md.
 Item {
     id: view
     required property var state
@@ -11,7 +11,6 @@ Item {
     property alias map: map
     signal asked(string what, var value)
     signal searching
-    readonly property bool roomy: width >= 900 || (width >= 800 && !corner.width)
     readonly property real side: corner.width ? corner.width + 4 : 20
 
     // Round map button
@@ -58,13 +57,12 @@ Item {
         objectName: "manoeuvre"
         state: view.state
         x: view.side; y: 16
-        width: Math.min(380, view.width - 2 * view.side - 56 - 12)
+        width: 380
     }
     SearchPill {
-        small: !view.roomy
         guiding: view.state.phase === "guiding"
         x: view.width - view.side - width; y: 16
-        width: small ? 56 : 300
+        width: 300
         onTapped: view.searching()
     }
     Arrival {

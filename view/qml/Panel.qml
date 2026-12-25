@@ -1,6 +1,6 @@
 import QtQuick
 
-// Navigation in a place of the shell: in a third of the screen turn by turn, without a map (`Simple`); from there on the
+// Navigation in a place of the shell: at the first step, a third of the screen, turn by turn, without a map (`Simple`); from there on the
 // map (`Full`). Two faces of one state: a drive goes on when the place is made wider or narrower. The map does not live
 // while it is not shown; how it was looked at is kept here.
 Item {
@@ -10,8 +10,9 @@ Item {
     property string style
     // Kept free in each upper corner, for the shell's two signs.
     property size corner: Qt.size(0, 0)
-    // The shell's size class will say it; until then this one width does.
-    readonly property int fullFrom: 600
+    // The shell's step of the pane decides and not its width: the first step (455, or 640 beside a small Nina) is a third.
+    // Its size class will say so; until then this one width does.
+    readonly property int fullFrom: 700
     property bool simple: width < fullFrom
     // What a person asked for: search (the words), preview (a place), start (a preview), stop
     signal asked(string what, var value)

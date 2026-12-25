@@ -36,15 +36,15 @@ TestCase {
     function test_guiding_data() { return sizes() }
     function test_guiding(row) {
         lay(row, guiding)
-        compare(panel.map === null, row.w < 600)          // a third of the screen: turn by turn, and no map lives
-        tryVerify(() => (findChild(panel, "credit") === null) === (row.w < 600))
-        const names = row.w < 600 ? ["manoeuvre", "arrival", "search"] : ["manoeuvre", "arrival", "search", "closer", "farther", "up", "view", "recenter"]
+        compare(panel.map === null, row.w < 700)          // a third of the screen: turn by turn, and no map lives
+        tryVerify(() => (findChild(panel, "credit") === null) === (row.w < 700))
+        const names = row.w < 700 ? ["manoeuvre", "arrival", "search"] : ["manoeuvre", "arrival", "search", "closer", "farther", "up", "view", "recenter"]
         compare(free(names, row), names.length + (row.pane ? 2 : 0))
         verify(findChild(panel, "then").visible)
         verify(!findChild(panel, "distance").truncated)
-        if (row.w >= 600) for (const n of names) verify(apart(box(findChild(panel, n)), Qt.rect(row.w / 2 - 14, row.h / 2 - 14, 28, 28)), "the vehicle is not covered by " + n)
+        if (row.w >= 700) for (const n of names) verify(apart(box(findChild(panel, n)), Qt.rect(row.w / 2 - 14, row.h / 2 - 14, 28, 28)), "the vehicle is not covered by " + n)
     }
-    function test_credit_data() { return sizes().filter(s => s.w >= 600) }
+    function test_credit_data() { return sizes().filter(s => s.w >= 700) }
     function test_credit(row) {
         lay(row, guiding)
         panel.style = "file:///nothing/style.json"
@@ -60,7 +60,7 @@ TestCase {
                 { tag: "no route", state: { phase: "browsing", fix: "valid", problem: "no_route", destination: "Old Library" }, say: "No route found", where: "Old Library" }]
     }
     function test_simple_says(row) {
-        for (const size of sizes().filter(s => s.w < 600)) {
+        for (const size of sizes().filter(s => s.w < 700)) {
             lay(size, row.state)
             compare(findChild(panel, "say").text, row.say); compare(findChild(panel, "where").text, row.where)
             free(["idle", "search"], size)
