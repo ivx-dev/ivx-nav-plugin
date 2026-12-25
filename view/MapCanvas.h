@@ -1,0 +1,99 @@
+// The map in a Qt Quick scene: MapLibre Native draws into a texture. It draws what it is told and decides nothing.
+#pragma once
+#include "Provider.h"
+
+#include <QElapsedTimer>
+#include <QMapLibre/Map>
+#include <QQuickItem>
+#include <QVariant>
+#include <memory>
+
+namespace navigation {
+
+class MapCanvas : public QQuickItem {
+    Q_OBJECT
+    QML_ELEMENT
+    Q_PROPERTY(QString style MEMBER m_style WRITE setStyle NOTIFY styleChanged)
+    // latitude, longitude, heading: the vehicle's last position, or undefined. Between two of them it is moved evenly.
+    Q_PROPERTY(QVariant fix MEMBER m_fix WRITE setFix NOTIFY fixChanged)
+    // [[latitude, longitude], ...]: the way to draw, empty for none.
+    Q_PROPERTY(QVariantList route MEMBER m_route WRITE setRoute NOTIFY routeChanged)
+    Q_PROPERTY(bool follow MEMBER m_follow WRITE setFollow NOTIFY followChanged)
+    Q_PROPERTY(double zoom MEMBER m_zoom WRITE setZoom NOTIFY zoomChanged)
+    Q_PROPERTY(double pitch MEMBER m_pitch WRITE setPitch NOTIFY pitchChanged)
+    Q_PROPERTY(QPointF anchor MEMBER m_anchor WRITE setAnchor NOTIFY anchorChanged)  // where the vehicle stands, 0 to 1
+    Q_PROPERTY(QColor routeColor MEMBER m_routeColor NOTIFY routeColorChanged)
+    Q_PROPERTY(QColor routeEdge MEMBER m_routeEdge NOTIFY routeColorChanged)
+    Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged)
+    Q_PROPERTY(bool failed READ failed NOTIFY loadedChanged)
+    Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
+    Q_PROPERTY(QPointF vehicle READ vehicle NOTIFY viewChanged)      // on the item
+    Q_PROPERTY(double vehicleAngle READ vehicleAngle NOTIFY viewChanged)
+    Q_PROPERTY(double bearing READ bearing NOTIFY viewChanged)
+public:
+    explicit MapCanvas(QQuickItem* parent = nullptr);
+    ~MapCanvas() override;
+
+    // Of every map made after it.
+    static void setProviderToken(const QString& token);
+
+    void setStyle(const QString& style);
+    void setFix(const QVariant& fix);
+    void setRoute(const QVariantList& route);
+    void setFollow(bool on);
+    void setZoom(double zoom);
+    void setPitch(double pitch);
+    void setAnchor(QPointF anchor);
+    bool loaded() const { return m_loaded; }
+    bool failed() const { return m_failed; }
+    bool moving() const { return m_moving; }
+    QPointF vehicle() const;
+    double vehicleAngle() const { return m_shown.heading - bearing(); }
+    double bearing() const;
+
+    Q_INVOKABLE void step();                                // once a frame while `moving`
+    Q_INVOKABLE void drag(QPointF by);                      // a hand on the map: it no longer follows
+    Q_INVOKABLE void pinch(double by, QPointF about);
+    Q_INVOKABLE void overview();                            // the whole route
+
+signals:
+    void styleChanged();
+    void fixChanged();
+    void routeChanged();
+    void followChanged();
+    void zoomChanged();
+    void pitchChanged();
+    void anchorChanged();
+    void routeColorChanged();
+    void loadedChanged();
+    void movingChanged();
+    void viewChanged();
+
+protected:
+    void componentComplete() override;
+    void geometryChange(const QRectF& now, const QRectF& before) override;
+    void itemChange(ItemChange change, const ItemChangeData& data) override;
+    QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData*) override;
+
+private:
+    struct Place { double latitude = 0, longitude = 0, heading = 0; };
+    void make();
+    void camera();
+    void drawRoute();
+    void onChange(QMapLibre::Map::MapChange change);
+    void move(bool on);
+
+    std::shared_ptr<QMapLibre::Map> m_map;
+    QString m_style;
+    QVariant m_fix;
+    QVariantList m_route;
+    QPointF m_anchor{0.5, 0.5};
+    QColor m_routeColor{"#d97757"}, m_routeEdge{"#14100e"};
+    double m_zoom = 15, m_pitch = 0;
+    bool m_follow = true, m_loaded = false, m_failed = false, m_styled = false, m_moving = false, m_placed = false;
+    Place m_from, m_to, m_shown;
+    QElapsedTimer m_since;
+    qint64 m_span = 0;
+};
+
+}  // namespace navigation

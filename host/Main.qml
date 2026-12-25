@@ -1,0 +1,38 @@
+import QtQuick
+import NavigationView
+import NavigationHost
+
+// A stand-in for the shell: the view at the size of its place, with the shell's two signs drawn over the pane.
+Window {
+    id: window
+    required property string view
+    required property string mapStyle
+    property alias drive: drive
+    property var map: place.item && place.item.map ? place.item.map : null
+    visible: true
+    color: "black"
+    title: "Navigation: " + view
+    Drive { id: drive }
+    Loader {
+        id: place
+        anchors.fill: parent
+        sourceComponent: window.view === "card" ? card : window.view === "full" ? full : pane
+    }
+    Component { id: card; Rectangle { color: "#1d1714"; Card { anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter } state: drive.state } } }
+    Component { id: full; Panel { state: drive.state; route: drive.route; style: window.mapStyle } }
+    Component { id: pane; Pane { state: drive.state; route: drive.route; style: window.mapStyle } }
+    Repeater {
+        model: window.view === "pane" ? [8, window.width - 42] : []
+        Rectangle { required property int modelData; x: modelData; y: 8; width: 34; height: 34; radius: 17; color: "#33221a"; border.color: "#8c7d71" }
+    }
+    // Space: stop and go; L: the position lost and back; O: the whole way; F: follow again.
+    Item {
+        focus: true
+        Keys.onPressed: e => {
+            if (e.key === Qt.Key_Space) drive.running = !drive.running
+            else if (e.key === Qt.Key_L) drive.lost = !drive.lost
+            else if (e.key === Qt.Key_O && window.map) window.map.canvas.overview()
+            else if (e.key === Qt.Key_F && window.map) window.map.follow = true
+        }
+    }
+}
