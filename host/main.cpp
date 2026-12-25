@@ -57,10 +57,7 @@ int main(int argc, char** argv) {
     if (style == "mapbox") style = "mapbox://styles/mapbox/navigation-night-v1";
     if (style.startsWith("mapbox://")) {
         const QString token = navigation::token(args.value("token"));
-        if (token.isEmpty()) {
-            std::fprintf(stderr, "no token in %s: Mapbox's map needs one, --map town does not\n", qPrintable(args.value("token")));
-            return 2;
-        }
+        if (token.isEmpty()) std::fprintf(stderr, "no token in %s: Mapbox's map needs one, --map town does not\n", qPrintable(args.value("token")));
         navigation::MapCanvas::setProviderToken(token);
     }
 
@@ -116,8 +113,8 @@ int main(int argc, char** argv) {
     if (!map) measure();
     else {
         const auto look = [&, map, measure] {
-            if (first >= 0 || !map->loaded()) return;
-            first = begun.elapsed();
+            if (first >= 0 || (!map->loaded() && map->fault().isEmpty())) return;
+            first = begun.elapsed();  // or the time to say why there is none
             measure();
         };
         QObject::connect(map, &navigation::MapCanvas::loadedChanged, window, look);

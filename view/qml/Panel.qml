@@ -27,7 +27,7 @@ Item {
     Trip {
         state: panel.state
         x: panel.narrow ? (panel.width - width) / 2 : next.x
-        anchors { bottom: parent.bottom; bottomMargin: panel.narrow ? 22 : 14 }
+        anchors { bottom: parent.bottom; bottomMargin: 28 }
     }
     Rectangle {
         objectName: "back"

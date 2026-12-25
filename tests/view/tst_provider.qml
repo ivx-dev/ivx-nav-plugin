@@ -17,8 +17,21 @@ TestCase {
     }
     function test_gate(row) {
         const asked = bench.requests()
-        compare(bench.through(row.style, row.token, row.to), row.open ? row.to : "https://held.invalid/")
+        compare(bench.through(row.style, row.token, row.to), row.open ? row.to : "qrc:/held")
         compare(bench.requests() - asked, row.open ? 1 : 0)
+    }
+    function test_fault_data() {
+        return [{ said: "loading style failed: HTTP status code 401", is: "refused" }, { said: "loading style failed: HTTP status code 429", is: "refused" },
+                { said: "loading style failed: Host api.mapbox.com not found", is: "network" }, { said: "loading style failed: HTTP status code 0", is: "network" },
+                { said: "0:invalid value", is: "style" }]
+    }
+    function test_fault(row) { compare(bench.fault(row.said), row.is) }
+    function test_z_limit() {                            // the last one here: after it nothing is let through
+        let through = 0
+        for (let i = 0; i < 3100; ++i) through += bench.through(box, "pk.made.up", good) === good
+        compare(bench.requests(), 3000)
+        verify(through < 3000)
+        compare(bench.fault("loading style failed: HTTP status code 0"), "limit")
     }
     function test_token_not_printed() {
         const said = bench.clean('failed: https://api.mapbox.com/a?access_token=pk.eyJ1.abc-_9&b=1 and pk.eyJ1.abc-_9 and sk.x.y')

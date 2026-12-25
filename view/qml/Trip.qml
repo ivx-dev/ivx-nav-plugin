@@ -4,6 +4,7 @@ import "Words.js" as Words
 // Where to, how long still, how far.
 Rectangle {
     id: trip
+    objectName: "trip"
     required property var state
     readonly property bool there: state.phase === "arrived"
     visible: there || state.phase === "guiding"

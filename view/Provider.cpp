@@ -3,6 +3,7 @@
 #include <QFile>
 #include <QRegularExpression>
 #include <QUrl>
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 
@@ -22,18 +23,21 @@ QMapLibre::Settings settings(const Provider& provider) {
     const bool open = provider.mapbox() && !provider.token.isEmpty();
     s.setResourceTransform([open](const std::string& address) -> std::string {
         const QUrl url(QString::fromStdString(address));
-        if (open && url.scheme() == "https" && url.host() == Host) {
-            ++sent;
-            return address;
-        }
+        if (open && url.scheme() == "https" && url.host() == Host && sent.fetch_add(1) < Most) return address;
         ++held;
-        return "https://held.invalid/";  // RFC 2606: no such host, ever
+        return "qrc:/held";  // there is no such file, and to look for it asks nobody
     });
     return s;
 }
 
-int requests() { return sent; }
+int requests() { return std::min(sent.load(), Most); }
 int refused() { return held; }
+
+QString fault(const QString& said) {
+    if (sent >= Most) return "limit";
+    if (said.contains("HTTP status code")) return said.endsWith("status code 0") ? "network" : "refused";
+    return said.startsWith("loading style failed") ? "network" : "style";
+}
 
 QString token(const QString& file) {
     QFile f(file);

@@ -15,6 +15,7 @@ public:
     Q_INVOKABLE QObject* drive() { return new Drive(this); }
     Q_INVOKABLE int refused() const { return navigation::refused(); }
     Q_INVOKABLE int requests() const { return navigation::requests(); }
+    Q_INVOKABLE QString fault(const QString& said) const { return navigation::fault(said); }
     Q_INVOKABLE QString clean(const QString& s) const { return navigation::clean(s); }
     // What the map's library may fetch with this style and token: the address as it is, or a host that does not exist.
     Q_INVOKABLE QString through(const QString& style, const QString& token, const QString& address) const {

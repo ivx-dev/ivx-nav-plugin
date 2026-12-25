@@ -26,11 +26,25 @@ anybody else, the licence goes back to the owner.
 
 - `build/nav-host --map mapbox` reads the token from `~/.config/ivx/mapbox-token` (`--token FILE`). It is never in this
   repository, and `navigation::clean` takes it out of whatever is printed. NOT TRIED YET with Mapbox itself.
-- Only `https://api.mapbox.com` is reached, only for a style of Mapbox's and with a token. MapLibre sends no telemetry.
+- Only `https://api.mapbox.com` is reached, only for a style of Mapbox's and with a token. The library has no telemetry.
 - **What leaves the car:** the addresses of the map's tiles, which say about where it is. No position itself.
-- Tiles are kept in memory, at most 50 MB. The terms allow 30 days on the device; routes and search results may not be kept.
-- Billed by vector tiles (200,000 a month free), not by map loads: those are for Mapbox's own GL JS alone.
-- The terms want on the map: Mapbox's logo (MISSING), © Mapbox, © OpenStreetMap, "Improve this map".
+- Without a map the view says which it is: no key, the provider not reached, refused, the limit reached, or no map in what came.
+
+What the Product Terms (October 2026) ask, as read by us and not by a lawyer:
+
+| Clause | What it asks | What is done | Held by |
+|---|---|---|---|
+| 1.4.1 | the logo, "© Mapbox", "© OpenStreetMap" on the map | the wordmark as it is in Mapbox's attribution guide, unaltered (`view/assets/mapbox.svg`), at the lower left, 80 by 20; the words at the lower right. The trip's line stands 28 above the edge for them | `tst_marks.qml`, at six widths |
+| 1.4.1, 1.4.2 | the words link to Mapbox's and OpenStreetMap's pages | NOT DONE: the car has no browser | |
+| 1.4.2 | "Improve this map", lower right | there | `tst_marks.qml` |
+| 1.9 | content only from Mapbox's own addresses; no bulk download | one gate; at most 3000 requests in one run of the program | `tst_provider.qml` |
+| 2.8.1 | tiles kept at most 30 days on the device | kept in memory alone, at most 50 MB | |
+| 2.7.2, 2.10.1 | search results and routes kept nowhere | neither is asked for yet | |
+| 2.7.1 | a result's coordinates not shown | no view shows any | |
+| 2.8.3 | who does not draw with Mapbox GL JS pays by requests | counted since the program's start; the count by day comes with the presenter's providers | |
+| 1.2.2 | a paid licence for non-production use in or for vehicles, no exception for a lab | the owner's decision, above | |
+
+The card on Home has no map and so no marks.
 
 ## The service
 
