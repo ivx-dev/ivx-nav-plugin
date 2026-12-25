@@ -107,7 +107,7 @@ Where the service needs an answer it takes the one of the page of choices' "what
 | 3. the position | the car's exact position, read by this process alone, kept no longer than guidance needs |
 | 4. what is drawn and what is said | neither: the state and the prompt are given to whoever asks, nobody asks yet |
 | 5. destinations and history | decided: kept (25 December 2026). Twelve saved places and the last twelve destinations, in the plugin's own folder on the unit (`impl/Places.cc`); each can be deleted, and the history at once. No time beside them, no track of where the car went, nothing of them in a log. They are the car's, not one profile's |
-| 6. Nina's part | none: no tool of hers, no words for her model |
+| 6. Nina's part | no tool of hers yet. Decided: destinations, search results and kept places may go into her model (25 December 2026) |
 
 ## Coverage and limits (VAL-IT33: "record available route coverage and provider limitations")
 
