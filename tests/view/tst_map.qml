@@ -42,20 +42,19 @@ TestCase {
         pane.width = row.w
         drive.metres = 700
         settled()
-        const at = pane.map.canvas.vehicle, to = pane.map.anchor
-        fuzzyCompare(at.x, to.x * row.w, 2); fuzzyCompare(at.y, to.y * 400, 2)
+        const canvas = pane.map.canvas, to = pane.map.anchor
+        tryVerify(() => Math.abs(canvas.vehicle.x - to.x * row.w) < 2 && Math.abs(canvas.vehicle.y - to.y * 400) < 2, 3000)
     }
     function test_north_or_heading_up() {
         drive.metres = 1300                             // eastwards
         settled()
         fuzzyCompare(pane.map.canvas.bearing, 0, 0.01)
         mouseClick(findChild(pane, "up"))
-        settled()
-        const off = Math.abs(pane.map.canvas.bearing - drive.state.heading) % 360
-        verify(Math.min(off, 360 - off) < 1, pane.map.canvas.bearing + " for " + drive.state.heading)
+        // The turning takes 0.4 s, and longer where the machine is busy: waited for, not timed
+        const off = () => Math.abs(pane.map.canvas.bearing - drive.state.heading) % 360
+        tryVerify(() => Math.min(off(), 360 - off()) < 1, 3000)
         mouseClick(findChild(pane, "up"))
-        settled()
-        fuzzyCompare(pane.map.canvas.bearing, 0, 0.01)
+        tryVerify(() => Math.abs(pane.map.canvas.bearing) < 0.01, 3000)
     }
     function test_buttons() {
         const level = pane.map.level
