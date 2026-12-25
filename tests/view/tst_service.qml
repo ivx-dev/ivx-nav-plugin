@@ -143,6 +143,23 @@ TestCase {
         pane.model.state = Object.assign({}, guiding, { way: 7, destination: "Hill Bakery" })
         verify(!pane.place.search.opened)
     }
+    function test_a_place_without_a_position() {
+        const pane = made(panes, { phase: "browsing", fix: "none", maps: true }), calls = pane.model.calls
+        pane.place.search.open()
+        const offer = { number: 3, destination: "Old Library", remaining_m: 0, remaining_s: 0, kept: "", saved: false }
+        pane.model.state = { phase: "browsing", fix: "none", maps: true, offer: Object.assign({ waits: true }, offer) }
+        waitForRendering(pane)
+        compare(findChild(pane, "place").text, "Old Library")
+        verify(findChild(pane, "waits").visible)
+        compare(findChild(pane, "waits").text, "The route waits for the car's position")
+        verify(!findChild(pane, "start").visible && !findChild(pane, "minutes").visible)     // no time and no way that nobody knows
+        mouseClick(findChild(pane, "save"))
+        compare(calls[calls.length - 1][0], "keep"); compare(calls[calls.length - 1][1].saved, true)
+        pane.model.state = { phase: "preview", preview: 4, fix: "valid", maps: true, offer: Object.assign({}, offer, { number: 4, remaining_m: 2100, remaining_s: 300, waits: false }) }
+        waitForRendering(pane)
+        verify(!findChild(pane, "waits").visible && findChild(pane, "start").visible)
+        compare(findChild(pane, "minutes").text, "5 min")
+    }
     function test_kept_places() {
         const pane = made(panes, { phase: "browsing", fix: "valid", latitude: 45.65, longitude: 25.6, maps: true, places: 1 }), calls = pane.model.calls
         compare(calls.length, 1); compare(calls[0][0], "places")

@@ -114,6 +114,8 @@ std::pair<uint32_t, double> along(const Route& r, Point p, double was) {  // and
 }
 
 bool valid(const NavigationPluginState& s) { return s.fixed && Clock::now() < s.fixUntil; }
+// A place to look at, asked for without a position: its route is made at the first one.
+bool waits(const NavigationPluginState& s) { return s.preview.number && s.preview.manoeuvres.empty(); }
 bool parked(const NavigationPluginState& s) { return s.parked && Clock::now() < s.parkedUntil; }
 bool remote(const NavigationPluginState& s) { return s.remote && Clock::now() < s.remoteUntil; }
 const system_navigation_NavManoeuvre* next(const NavigationPluginState& s) {
@@ -147,6 +149,7 @@ void plan(NavigationPluginState& s, const system_navigation_NavPlace& to, bool a
 void advance(NavigationPluginState& s) {
     if (!valid(s)) return;
     if (s.resume && !s.planning) return plan(s, system_navigation_NavPlace(*s.resume), true);
+    if (waits(s) && !s.planning) plan(s, system_navigation_NavPlace(s.preview.to), false);
     if (!s.guiding) return;
     const auto [is, off] = along(s.route, s.at, s.travelled);
     const bool back = is + Back < s.furthest;
@@ -221,7 +224,7 @@ uint32_t remaining(const Route& r, uint32_t travelled) {
 }
 
 const system_navigation_NavPlace* destination(const NavigationPluginState& s) {
-    return s.guiding || s.arrived ? &s.route.to : s.preview.number ? &s.preview.to : nullptr;  // of the state; an offer has its own
+    return s.guiding || s.arrived ? &s.route.to : s.preview.number && !waits(s) ? &s.preview.to : nullptr;  // of the state; an offer has its own
 }
 
 NavigationState whole(const NavigationPluginState& s) {
@@ -231,7 +234,7 @@ NavigationState whole(const NavigationPluginState& s) {
     m.stamp.revision = s.revision;
     m.stamp.active = s.guiding;
     m.phase = s.guiding ? system_navigation_NavPhase_NavPhase_NAV_GUIDING : s.arrived ? system_navigation_NavPhase_NavPhase_NAV_ARRIVED
-              : s.preview.number ? system_navigation_NavPhase_NavPhase_NAV_PREVIEW : system_navigation_NavPhase_NavPhase_NAV_BROWSING;
+              : s.preview.number && !waits(s) ? system_navigation_NavPhase_NavPhase_NAV_PREVIEW : system_navigation_NavPhase_NavPhase_NAV_BROWSING;
     m.fix = !s.fixed ? system_navigation_NavFixState_NavFixState_NAV_FIX_NONE : valid(s) ? system_navigation_NavFixState_NavFixState_NAV_FIX_VALID
                                                                                         : system_navigation_NavFixState_NavFixState_NAV_FIX_EXPIRED;
     m.latitude = s.at.latitude;
@@ -250,7 +253,7 @@ NavigationState whole(const NavigationPluginState& s) {
         m.travelled_m = s.travelled;
         m.remaining_m = s.route.metres - s.travelled;
         m.remaining_s = remaining(s.route, s.travelled);
-    } else if (s.preview.number) fill(m, s.preview, s.version);
+    } else if (s.preview.number && !waits(s)) fill(m, s.preview, s.version);
     else if (s.planning || s.problem) put(m.destination, s.asked.id), put(m.destination_name, s.asked.name);
     m.planning = s.planning;
     m.problem = s.problem;
@@ -340,7 +343,10 @@ void planned(NavigationPluginState& s, Planned p) {
     s.problem = p.problem;
     const bool resumed = s.again && s.resume;
     if (resumed) s.resume.reset();
-    if (p.problem) return;
+    if (p.problem) {
+        if (!s.again && waits(s)) s.preview = {};  // no route to it from here either: said, and not asked again at each position
+        return;
+    }
     p.route.number = ++s.routes;
     if (!s.again) {
         s.preview = std::move(p.route);
@@ -532,15 +538,27 @@ NavigationAnswer NavigationPlugin::handle_call(const NavPreviewAsk& m, Navigatio
     const auto p = std::find_if(s.results.begin(), s.results.end(), [&](const auto& one) { return std::string_view(one.id) == m.place; });
     const auto* kept = s.places->find(m.place);
     if (!kept && (!s.found || p == s.results.end())) return answer(PLUGIN_NO_SUCH, *this, s);  // of the current search, or kept
-    if (!valid(s)) return answer(PLUGIN_REFUSED, *this, s);  // no origin
+    const system_navigation_NavPlace to = kept ? kept->place : *p;
     s.preview = {};
     s.arrived = false;
-    plan(s, kept ? kept->place : *p, false);
+    if (!valid(s)) {  // no origin: the place itself, which can be kept; a way that was asked for before is not wanted any more
+        s.preview.to = to;
+        s.preview.number = ++s.routes;
+        if (!s.again) {
+            s.planning = false;
+            ++s.ticket;
+            if (s.planner) s.planner->forget();
+        }
+        s.problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
+        return answer(PLUGIN_OK, *this, s);
+    }
+    plan(s, to, false);
     return answer(PLUGIN_OK, *this, s);
 }
 
 NavigationAnswer NavigationPlugin::handle_call(const NavStart& m, NavigationPluginState& s) {
     if (!m.preview || m.preview != s.preview.number) return answer(PLUGIN_NO_SUCH, *this, s);
+    if (waits(s)) return answer(PLUGIN_REFUSED, *this, s);
     s.route = s.preview;
     s.preview = {};
     s.guiding = true;

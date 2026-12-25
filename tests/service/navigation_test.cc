@@ -139,7 +139,22 @@ int main(int, char** argv) {
     CHECK(prompt().reason == PLUGIN_NO_SUCH);  // suppressed: nothing is said of a place it does not know it is at
     sleep_for(milliseconds(300));
     CHECK(now().travelled_m == close && now().fix == expired);
-    CHECK(preview("library") == PLUGIN_REFUSED);  // no origin
+    // No origin: the place alone, which can be kept; nothing starts. The guidance stays as it is.
+    CHECK(preview("library") == PLUGIN_OK);
+    s = now();
+    CHECK(s.phase == guiding && s.travelled_m == close && s.has_offer && s.offer.number && s.offer.distance_m == 0 && s.offer.duration_s == 0 && !s.planning);
+    CHECK(start(s.offer.number) == PLUGIN_REFUSED && now().phase == guiding && now().route_revision == 1);
+    CHECK(ask<NavigationAnswer>(NavDrop{}).reason == PLUGIN_OK && !now().has_offer);
+    CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK && preview("library") == PLUGIN_OK);
+    s = now();
+    CHECK(s.phase == NAV_BROWSING && s.has_offer && !s.offer.saved && !s.destination[0]);
+    NavKeep star{};
+    star.saved = true;
+    CHECK(ask<NavigationAnswer>(star).reason == PLUGIN_OK && now().offer.saved && ask<NavPlaces>(NavPlacesAsk{}).kept_count >= 1);
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK);  // the first position brings the route by itself, and still guides nobody
+    s = now();
+    CHECK(s.phase == previewing && s.has_offer && s.offer.distance_m > 990 && s.offer.distance_m < 1010 && s.offer.saved && !s.has_next);
+    std::puts("PASS NV-04 a place without a position: it is shown and can be kept, nothing starts; the first position brings its route");
     CHECK(networked(process) == 0);
     std::puts("PASS INF-T08 the fix expires: guidance does not progress and its prompt is not given; zero network sockets in the process");
 

@@ -20,6 +20,7 @@ Rectangle {
     readonly property var rows: query !== "" ? (state.found ? state.results || [] : []) : kept
     readonly property bool history: query === "" && kept.some(p => !p.saved)
     readonly property var preview: state.offer || null       // also while another way is guided
+    readonly property bool waits: !!preview && preview.waits === true   // no position yet: the place alone
     color: Theme.bg
     visible: opened
 
@@ -126,7 +127,7 @@ Rectangle {
                 Label {
                     visible: search.wide
                     x: 22; anchors.verticalCenter: parent.verticalCenter
-                    text: search.preview ? "Route" : search.state.problem ? Guide.problem(search.state.problem) : search.query !== "" ? "Results" : "Destinations"
+                    text: search.waits ? "Place" : search.preview ? "Route" : search.state.problem ? Guide.problem(search.state.problem) : search.query !== "" ? "Results" : "Destinations"
                     font.pixelSize: 20; font.weight: Font.Bold
                 }
             }
@@ -198,12 +199,14 @@ Rectangle {
                 width: parent.width - 44
                 spacing: 10
                 Label { objectName: "place"; width: parent.width; text: search.preview ? search.preview.destination : ""; font.pixelSize: 26; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+                Label { objectName: "waits"; visible: search.waits; width: parent.width; text: "The route waits for the car's position"; color: Theme.tx2; font.pixelSize: 16; wrapMode: Text.WordWrap }
                 Row {
+                    visible: !search.waits
                     spacing: 14
                     Num { id: min; objectName: "minutes"; text: Guide.minutes(search.preview ? search.preview.remaining_s : undefined); font.pixelSize: 40; font.weight: Font.Bold }
                     Num { anchors.baseline: min.baseline; text: Guide.distance(search.preview ? search.preview.remaining_m : undefined); color: Theme.tx2; font.pixelSize: 18 }
                 }
-                Label { text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.preview.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
+                Label { visible: !search.waits; text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.preview.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
             }
             // To save the place, and to forget it
             Row {
@@ -225,7 +228,7 @@ Rectangle {
             }
             Rectangle {
                 objectName: "start"
-                visible: !!search.preview
+                visible: !!search.preview && !search.waits
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 22; bottomMargin: 18 }
                 height: 60; radius: 30
                 color: Theme.acc

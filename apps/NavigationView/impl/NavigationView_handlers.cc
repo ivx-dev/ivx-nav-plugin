@@ -109,7 +109,8 @@ QVariantMap NavigationInView::map(const State& s) {
     }
     if (s.has_offer && s.offer.number)
         m["offer"] = QVariantMap{{"number", s.offer.number}, {"destination", QString::fromUtf8(s.offer.destination_name)}, {"remaining_m", s.offer.distance_m},
-                                 {"remaining_s", s.offer.duration_s}, {"kept", QString::fromUtf8(s.offer.kept)}, {"saved", s.offer.saved}};
+                                 {"remaining_s", s.offer.duration_s}, {"kept", QString::fromUtf8(s.offer.kept)}, {"saved", s.offer.saved},
+                                 {"waits", s.offer.distance_m == 0 && s.offer.duration_s == 0}};  // for the car's position
     if (s.problem == NAV_NO_ROUTE) m["problem"] = "no_route";
     if (s.problem == NAV_NO_ROUTING) m["problem"] = "no_routing";
     if (s.maps[0]) m["style"] = "file://" + QString::fromUtf8(s.maps) + "/share/styles/night/style.json";
