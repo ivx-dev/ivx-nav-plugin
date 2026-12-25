@@ -1,20 +1,22 @@
 # The car's navigation (plugin 20, `system.navigation`)
 
 A map and turn-by-turn guidance. In no image yet, and the two halves do not meet yet: the view is driven by a played
-drive, the presenter's service by its stand-ins.
+drive, the presenter's service by its stand-ins. Aarch64 is not built yet.
 
 | Folder | What |
 |---|---|
 | `view/` | the Qt view: `Card` (Home), `Panel` (the middle, 894 or 439 by 326), `Pane` (the left pane, 455 to 1280 by 400). It draws `state`, whose names are the service's, and keeps nothing |
 | `view/MapCanvas` | the map as an item of the scene: [MapLibre Native for Qt](https://github.com/maplibre/maplibre-native-qt), its core library alone (BSD-2), in the scene's own OpenGL context; no web view, no QtLocation |
 | `view/Files` | the one gate of the map's library: files of this unit, nothing over the network |
-| `host/` | the application on the build machine: a stand-in shell, an invented town, a played drive |
+| `host/` | the application on the build machine: a stand-in shell, and a stand-in presenter that plays a drive |
+| `maps/` | makes a region's maps on the build machine; what it makes is not in this repository |
 | `system/`, `apps/`, `proto/`, `config/` | the presenter's process, from ivx-hmi `plugins/navigation` (at `f79489f`) with its rules and its test |
 | `tests/service/`, `tests/view/` | the service's rules; a finger on the views, and that nothing is asked of the network |
 
+    maps/build.sh                                # Andorra's maps, once
     ./build.sh && build/nav-host                 # --help. Space stops, L loses the position, O the whole way, F follows
-    build/nav-host --width 455 --at 850 --seconds 14          # measures; --grab FILE saves the picture
-    scripts/ci host; scripts/ci views            # all tests, offline
+    build/nav-host --width 455 --light; build/nav-host --browse; build/nav-host --map town    # town: invented, no maps
+    scripts/ci host; scripts/ci views            # all tests, offline, no window on your display
 
 `build.sh` needs Qt 6.12 and MapLibre Native 4.0.0 (commit `399311e`, `MLN_WITH_OPENGL=ON`, `MLN_QT_WITH_LOCATION=OFF`,
 `MLN_QT_WITH_WIDGETS=OFF`); `QT` and `MAPLIBRE` say where they are.
@@ -22,8 +24,31 @@ drive, the presenter's service by its stand-ins.
 ## Maps
 
 OpenStreetMap, read from files on the unit: no provider, no key, no network (the owner, 25 December 2026). `view/Files`
-lets the map's library read files of this machine and nothing else. The map drawn today is still the invented town; the
-real one, and the look of TrailCurrent Godwit, come next.
+lets the map's library read files of this machine and nothing else. `maps/build.sh` makes a region: the tiles
+(Planetiler), the style (Headwaters', and Godwit's night), routing (Valhalla). Andorra: 3.2 MB of tiles, 3.1 MB of routing.
+"© OpenMapTiles © OpenStreetMap contributors" stands on every map, as ODbL and CC BY ask; the card on Home has no map.
+
+## The look: TrailCurrent Godwit's
+
+The screens are those of [Godwit](https://github.com/trailcurrentoss/TrailCurrentGodwit)'s `NavApp.qml` and `NavMap.qml`,
+element by element (`THIRD_PARTY_LICENSES.md`). What differs:
+
+| Difference | Why |
+|---|---|
+| no top and bottom bar; the margins count from the pane's edge | the shell has its own |
+| manoeuvre card and search begin 104 from the side | the shell's two signs in the upper corners |
+| 455 and 439: "Then" and the zoom buttons are left out, the vehicle stands lower; 640: the search is a round button | no room; a pinch zooms |
+| no buttons for trails and recording | a record of where the car went: not kept until the owner says so |
+| no button for the voice | who speaks is not decided |
+| the search's first line above both halves; under 880 the list alone, no keyboard | the corners; no room |
+| no saved and recent places | none are kept |
+| typing only when the car is known to stand; Godwit asks for the gear P | a state nobody told is not "parked" |
+| "No position" in the manoeuvre card, the vehicle pale; Godwit falls back to a fixed place | guidance stands still without a position |
+| no short messages ("Recentered") and no fade at the start | the shell's |
+| kilometres and the 24-hour clock | the owner, and its settings offer both |
+| our map item in place of MapLibre's | its settings are closed, so the gate cannot be put in; and between two positions the map moves evenly |
+| the manoeuvre card's corners are round at the bottom too | there a clip cuts them square |
+| the card on Home | Godwit has none: its manoeuvre card's parts in one line |
 
 ## The service
 

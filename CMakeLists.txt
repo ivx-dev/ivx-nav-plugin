@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Network QuickTest)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Network QuickTest Svg)
 find_package(QMapLibre REQUIRED COMPONENTS Core)
 qt_standard_project_setup(REQUIRES 6.8)
 

@@ -1,10 +1,10 @@
 #!/bin/sh
-# Everything here is offline. `host`: the presenter's rules (Bazel). `views`: the views with a finger, on a machine with
-# a display, OpenGL, Qt 6.12 and MapLibre Native (build.sh).
+# Everything here is offline. `host`: the presenter's rules (Bazel). `views`: the views with a finger, on a display of
+# their own (scripts/offscreen); needs Qt 6.12 and MapLibre Native (build.sh).
 set -eu
 cd "$(dirname "$0")/.."
 case "${1:-host}" in
   host) scripts/bazel test --lockfile_mode=error --jobs="${JOBS:-3}" //... ;;
-  views) ./build.sh && ctest --test-dir build --output-on-failure ;;
+  views) ./build.sh && scripts/offscreen ctest --test-dir build --output-on-failure ;;
   *) echo "scripts/ci [host|views]" >&2; exit 2 ;;
 esac

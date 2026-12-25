@@ -20,13 +20,11 @@ class MapCanvas : public QQuickItem {
     Q_PROPERTY(double zoom MEMBER m_zoom WRITE setZoom NOTIFY zoomChanged)
     Q_PROPERTY(double pitch MEMBER m_pitch WRITE setPitch NOTIFY pitchChanged)
     Q_PROPERTY(QPointF anchor MEMBER m_anchor WRITE setAnchor NOTIFY anchorChanged)  // where the vehicle stands, 0 to 1
-    Q_PROPERTY(QColor routeColor MEMBER m_routeColor NOTIFY routeColorChanged)
-    Q_PROPERTY(QColor routeEdge MEMBER m_routeEdge NOTIFY routeColorChanged)
+    Q_PROPERTY(double turned MEMBER m_turned WRITE setTurned NOTIFY turnedChanged)  // 0: north is up, 1: the heading is
     Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged)
     Q_PROPERTY(bool failed READ failed NOTIFY loadedChanged)  // the style could not be read
     Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
     Q_PROPERTY(QPointF vehicle READ vehicle NOTIFY viewChanged)      // on the item
-    Q_PROPERTY(double vehicleAngle READ vehicleAngle NOTIFY viewChanged)
     Q_PROPERTY(double bearing READ bearing NOTIFY viewChanged)
 public:
     explicit MapCanvas(QQuickItem* parent = nullptr);
@@ -39,11 +37,11 @@ public:
     void setZoom(double zoom);
     void setPitch(double pitch);
     void setAnchor(QPointF anchor);
+    void setTurned(double turned);
     bool loaded() const { return m_loaded; }
     bool failed() const { return m_failed; }
     bool moving() const { return m_moving; }
     QPointF vehicle() const;
-    double vehicleAngle() const { return m_shown.heading - bearing(); }
     double bearing() const;
 
     Q_INVOKABLE void step();                                // once a frame while `moving`
@@ -59,7 +57,7 @@ signals:
     void zoomChanged();
     void pitchChanged();
     void anchorChanged();
-    void routeColorChanged();
+    void turnedChanged();
     void loadedChanged();
     void movingChanged();
     void viewChanged();
@@ -83,11 +81,11 @@ private:
     QVariant m_fix;
     QVariantList m_route;
     QPointF m_anchor{0.5, 0.5};
-    QColor m_routeColor{"#d97757"}, m_routeEdge{"#14100e"};
-    double m_zoom = 15, m_pitch = 0;
+    double m_zoom = 15, m_pitch = 0, m_turned = 0;
     bool m_follow = true, m_loaded = false, m_failed = false, m_styled = false, m_moving = false, m_placed = false;
     Place m_from, m_to, m_shown;
-    QElapsedTimer m_since;
+    double m_awayLatitude = 0, m_awayLongitude = 0;  // of the camera from the vehicle, when following began again
+    QElapsedTimer m_since, m_backSince;
     qint64 m_span = 0;
 };
 

@@ -18,7 +18,8 @@ namespace {
 constexpr int Least = 64;               // pixels: the library draws nothing smaller
 constexpr double Jump = 300;            // metres: further than this is another place and not a movement
 constexpr qint64 LongestSpan = 1500;    // ms: a fix that comes later than this is not waited for
-constexpr double ZoomLeast = 2, ZoomMost = 20;
+constexpr double ZoomLeast = 3, ZoomMost = 18;
+constexpr qint64 Back = 300;            // ms: the way back to the vehicle
 
 double turn(double from, double to) { return std::remainder(to - from, 360.0); }
 
@@ -149,7 +150,7 @@ void MapCanvas::step() {
     const double t = m_span ? std::min(1.0, double(m_since.elapsed()) / double(m_span)) : 1;
     m_shown = {std::lerp(m_from.latitude, m_to.latitude, t), std::lerp(m_from.longitude, m_to.longitude, t),
                m_from.heading + turn(m_from.heading, m_to.heading) * t};
-    if (t >= 1) move(false);
+    if (t >= 1 && !(m_backSince.isValid() && m_backSince.elapsed() < Back)) move(false);
     camera();
 }
 
@@ -161,17 +162,20 @@ void MapCanvas::move(bool on) {
 
 void MapCanvas::camera() {
     if (!m_map) return;
+    // The margins put the camera's centre where the vehicle stands.
+    const double x = (2 * m_anchor.x() - 1) * width(), y = (2 * m_anchor.y() - 1) * height();
+    m_map->setMargins(QMarginsF(std::max(0., x), std::max(0., y), std::max(0., -x), std::max(0., -y)).toMargins());
+    QMapLibre::CameraOptions to;
+    to.zoom = m_zoom;
+    to.pitch = m_pitch;
     if (m_follow && m_placed) {
-        // The margins put the camera's centre where the vehicle stands.
-        const double x = (2 * m_anchor.x() - 1) * width(), y = (2 * m_anchor.y() - 1) * height();
-        m_map->setMargins(QMarginsF(std::max(0., x), std::max(0., y), std::max(0., -x), std::max(0., -y)).toMargins());
-        QMapLibre::CameraOptions to;
-        to.center = QVariant::fromValue(QMapLibre::Coordinate(m_shown.latitude, m_shown.longitude));
-        to.zoom = m_zoom;
-        to.bearing = m_shown.heading;
-        to.pitch = m_pitch;
-        m_map->jumpTo(to);
+        const double away = m_backSince.isValid() ? std::max(0.0, 1 - double(m_backSince.elapsed()) / Back) : 0;
+        to.center = QVariant::fromValue(QMapLibre::Coordinate(m_shown.latitude + m_awayLatitude * away, m_shown.longitude + m_awayLongitude * away));
+        to.bearing = turn(0, m_shown.heading) * m_turned;
+    } else if (m_turned == 0) {
+        to.bearing = 0.0;
     }
+    m_map->jumpTo(to);
     emit viewChanged();
     update();
 }
@@ -188,7 +192,7 @@ void MapCanvas::setRoute(const QVariantList& route) {
     emit routeChanged();
 }
 
-// Under the names of the streets.
+// Over everything, as Godwit draws it.
 void MapCanvas::drawRoute() {
     if (!m_map || !m_styled) return;
     QJsonArray line;
@@ -202,25 +206,24 @@ void MapCanvas::drawRoute() {
                                                    {"geometry", QJsonObject{{"type", "LineString"}, {"coordinates", line}}}}};
     m_map->updateSource("ivx-route", {{"type", "geojson"}, {"data", QJsonDocument(shape).toJson(QJsonDocument::Compact)}});
     if (!m_map->layerExists("ivx-route")) {
-        QString names;
-        const auto layers = QJsonDocument::fromJson(m_map->styleJson().toUtf8())["layers"].toArray();
-        for (const auto& one : layers)
-            if (const auto layer = one.toObject(); layer["type"].toString() == "symbol") { names = layer["id"].toString(); break; }
-        const auto add = [&](const char* id, const QColor& color, double wide) {
-            m_map->addLayer(id, {{"type", "line"}, {"source", "ivx-route"}}, names);
-            m_map->setLayoutProperty(id, "line-join", "round");
-            m_map->setLayoutProperty(id, "line-cap", "round");
-            m_map->setPaintProperty(id, "line-color", color);
-            m_map->setPaintProperty(id, "line-width", wide);
-        };
-        add("ivx-route-edge", m_routeEdge, 13);
-        add("ivx-route", m_routeColor, 8);
+        m_map->addLayer("ivx-route", {{"type", "line"}, {"source", "ivx-route"}});
+        m_map->setLayoutProperty("ivx-route", "line-join", "round");
+        m_map->setLayoutProperty("ivx-route", "line-cap", "round");
+        m_map->setPaintProperty("ivx-route", "line-color", QColor("#52A441"));
+        m_map->setPaintProperty("ivx-route", "line-width", 7);
+        m_map->setPaintProperty("ivx-route", "line-opacity", 0.9);
     }
     update();
 }
 
 void MapCanvas::setFollow(bool on) {
     if (on == m_follow) return;
+    if (on && m_map && m_placed) {
+        const auto at = m_map->coordinateForPixel({m_anchor.x() * width(), m_anchor.y() * height()});
+        m_awayLatitude = at.first - m_shown.latitude, m_awayLongitude = at.second - m_shown.longitude;
+        m_backSince.start();
+        move(true);
+    }
     m_follow = on;
     if (on) camera();
     emit followChanged();
@@ -237,6 +240,12 @@ void MapCanvas::setPitch(double pitch) {
     m_pitch = pitch;
     camera();
     emit pitchChanged();
+}
+void MapCanvas::setTurned(double turned) {
+    if (turned == m_turned) return;
+    m_turned = turned;
+    camera();
+    emit turnedChanged();
 }
 void MapCanvas::setAnchor(QPointF anchor) {
     if (anchor == m_anchor) return;
@@ -256,6 +265,7 @@ void MapCanvas::drag(QPointF by) {
 void MapCanvas::pinch(double by, QPointF about) {
     if (m_follow) return setZoom(m_zoom + std::log2(by));  // about the vehicle
     if (!m_map) return;
+    by = std::exp2(std::clamp(m_zoom + std::log2(by), ZoomLeast, ZoomMost) - m_zoom);
     m_map->scaleBy(by, about);
     m_zoom = m_map->zoom();
     emit zoomChanged();
@@ -280,6 +290,8 @@ void MapCanvas::overview() {
     camera.bearing = 0.0;
     camera.pitch = 0.0;
     m_map->jumpTo(camera);
+    m_zoom = to.second;
+    emit zoomChanged();
     emit viewChanged();
     update();
 }

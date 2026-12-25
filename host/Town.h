@@ -10,5 +10,4 @@ struct Node { int column, row; };
 QPointF at(Node node);                       // x longitude, y latitude
 QString street(Node from, Node to);          // the name of the street between two neighbours
 QString style(bool night = true);            // the whole town as a style of the map's library
-QPointF metres(QPointF from, QPointF to);    // east, north
 }  // namespace town

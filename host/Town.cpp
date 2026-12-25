@@ -41,7 +41,6 @@ QJsonObject wide(double at12, double at18) {  // pixels by the zoom
 
 QPointF at(Node n) { return moved(place(n.column, n.row), wobble(n.column, n.row), wobble(n.row, n.column)); }
 
-QPointF metres(QPointF a, QPointF b) { return {(b.x() - a.x()) * M * Narrow, (b.y() - a.y()) * M}; }
 
 QString street(Node from, Node to) {
     static const char* const up[] = {"Elm Street", "Tanner Lane", "Northway", "Mill Street", "Orchard Road", "Weaver Lane"};

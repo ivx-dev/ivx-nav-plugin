@@ -1,6 +1,8 @@
 import QtQuick
+import "Guide.js" as Guide
 
-// The map with the vehicle on it, and a hand's movements. A hand on it stops the following; `follow` brings it back.
+// Godwit's apps/NavMap.qml on our own map item, for the gate and the even movement between two positions: the route's
+// line and the vehicle as there; the camera's movements with their lengths. No trails and no recording.
 Item {
     id: map
     required property var state
@@ -8,52 +10,50 @@ Item {
     property string style
     property alias canvas: canvas
     property alias follow: canvas.follow
-    property point anchor: Qt.point(0.5, 0.72)
+    property point anchor: Qt.point(0.5, 0.5)   // where the vehicle stands
+    property bool threeD: false
+    property bool headingUp: false
+    property int level: 15                      // the zoom the buttons go from
+    readonly property int least: 3
+    readonly property int most: 18
     clip: true
 
-    Rectangle { anchors.fill: parent; color: Autumn.ground }
+    function zoomBy(d) { level = Math.min(most, Math.max(least, level + d)); canvas.zoom = level }
+    function recenter() { canvas.follow = true }
+    // Starting guidance: following, zoomed for how far off the first manoeuvre is
+    readonly property bool guiding: state.phase === "guiding"
+    onGuidingChanged: if (guiding) { canvas.follow = true; level = Guide.zoomFor(state.next); canvas.zoom = level }
+
     MapCanvas {
         id: canvas
+        objectName: "canvas"
         anchors.fill: parent
         style: map.style
         route: map.route
         fix: map.state.fix === "none" || map.state.latitude === undefined ? undefined
              : { latitude: map.state.latitude, longitude: map.state.longitude, heading: map.state.heading }
         anchor: map.anchor
-        zoom: 16.2
-        pitch: 45
+        zoom: 15
+        pitch: map.threeD ? 55 : 0
+        turned: map.headingUp ? 1 : 0
+        Behavior on zoom { NumberAnimation { duration: 200 } }
+        Behavior on pitch { NumberAnimation { duration: 300 } }
+        Behavior on turned { NumberAnimation { duration: 400 } }
     }
     FrameAnimation { running: canvas.moving && map.visible; onTriggered: canvas.step() }
 
     // The vehicle, or the last place it is known to have been.
     Item {
+        objectName: "vehicle"
         x: canvas.vehicle.x; y: canvas.vehicle.y
         visible: map.state.fix === "valid" || map.state.fix === "expired"
         opacity: map.state.fix === "valid" ? 1 : 0.45
-        Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: Qt.alpha(Autumn.amber, 0.22) }
-        Canvas {
-            anchors.centerIn: parent
-            width: 30; height: 34
-            rotation: canvas.vehicleAngle
-            onPaint: {
-                const c = getContext("2d")
-                c.reset(); c.beginPath()
-                c.moveTo(15, 2); c.lineTo(28, 31); c.lineTo(15, 24); c.lineTo(2, 31); c.closePath()
-                c.fillStyle = Autumn.lit; c.fill()
-                c.lineWidth = 2; c.strokeStyle = Autumn.ground; c.stroke()
-            }
-        }
+        Rectangle { anchors.centerIn: parent; width: 40; height: 40; radius: 20; color: "#52A441"; opacity: 0.22 }
+        Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; color: "#ffffff" }
+        Rectangle { anchors.centerIn: parent; width: 20; height: 20; radius: 10; color: "#52A441" }
     }
     DragHandler { target: null; onTranslationChanged: by => canvas.drag(Qt.point(by.x, by.y)) }
-    PinchHandler { id: pinch; target: null; onScaleChanged: by => canvas.pinch(by, pinch.centroid.position) }
-    WheelHandler { id: wheel; onWheel: e => canvas.pinch(Math.pow(2, e.angleDelta.y / 480), wheel.point.position) }
-
-    Text {
-        objectName: "fault"
-        anchors.centerIn: parent
-        width: parent.width - 40; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-        visible: canvas.failed && !canvas.loaded
-        text: "The map cannot be read"
-        color: Autumn.second; font.pixelSize: 18
-    }
+    PinchHandler { id: pinch; target: null; grabPermissions: PointerHandler.TakeOverForbidden; onScaleChanged: by => map.pinched(by, pinch.centroid.position) }
+    WheelHandler { id: wheel; onWheel: e => map.pinched(Math.pow(2, e.angleDelta.y / 480), wheel.point.position) }
+    function pinched(by, about) { canvas.pinch(by, about); level = Math.round(canvas.zoom) }
 }

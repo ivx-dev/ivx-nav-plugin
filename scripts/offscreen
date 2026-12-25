@@ -1,0 +1,10 @@
+#!/bin/bash
+# offscreen CMD...: runs it on a display of its own, drawn by the processor, so that no window opens on the owner's.
+# XVFB: the program, where it is not installed (here an unpacked package of Ubuntu's `xvfb`).
+at=$(mktemp)
+"${XVFB:-$(command -v Xvfb || echo /bigdata/work/nav/xvfb/usr/bin/Xvfb)}" -displayfd 5 -screen 0 1600x900x24 -nolisten tcp 5>"$at" >/dev/null 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null; rm -f "$at"' EXIT
+for _ in $(seq 50); do [ -s "$at" ] && break; sleep 0.1; done
+[ -s "$at" ] || { echo "no display of its own: Xvfb did not start" >&2; exit 4; }
+DISPLAY=:$(cat "$at") LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb QT_XCB_GL_INTEGRATION=xcb_glx "$@"

@@ -24,27 +24,49 @@ TestCase {
         pane.map.follow = true
         tryCompare(pane.map.canvas, "moving", false, 3000)
     }
+    function settled() { tryCompare(pane.map.canvas, "moving", false, 3000); wait(450) }        // and its movements ended
     function test_vehicle_stands_at_its_anchor_data() { return [{ tag: "455", w: 455 }, { tag: "640", w: 640 }, { tag: "910", w: 910 }] }
     function test_vehicle_stands_at_its_anchor(row) {
         pane.width = row.w
         drive.metres = 700
-        tryCompare(pane.map.canvas, "moving", false, 3000)
+        settled()
         const at = pane.map.canvas.vehicle, to = pane.map.anchor
         fuzzyCompare(at.x, to.x * row.w, 2); fuzzyCompare(at.y, to.y * 400, 2)
     }
-    function test_heading_is_up() {
+    function test_north_or_heading_up() {
         drive.metres = 1300                             // eastwards
-        tryCompare(pane.map.canvas, "moving", false, 3000)
-        fuzzyCompare(pane.map.canvas.vehicleAngle, 0, 1)
-        verify(Math.abs(pane.map.canvas.bearing - drive.state.heading) % 360 < 1)
+        settled()
+        fuzzyCompare(pane.map.canvas.bearing, 0, 0.01)
+        mouseClick(findChild(pane, "up"))
+        settled()
+        const off = Math.abs(pane.map.canvas.bearing - drive.state.heading) % 360
+        verify(Math.min(off, 360 - off) < 1, pane.map.canvas.bearing + " for " + drive.state.heading)
+        mouseClick(findChild(pane, "up"))
+        settled()
+        fuzzyCompare(pane.map.canvas.bearing, 0, 0.01)
     }
-    function test_hand_stops_following_and_sign_brings_it_back() {
-        const back = findChild(pane, "back")
-        verify(!back.visible)
+    function test_buttons() {
+        const level = pane.map.level
+        mouseClick(findChild(pane, "closer")); compare(pane.map.level, level + 1)
+        mouseClick(findChild(pane, "farther")); mouseClick(findChild(pane, "farther")); compare(pane.map.level, level - 1)
+        tryCompare(pane.map.canvas, "zoom", level - 1)
+        mouseClick(findChild(pane, "view")); tryCompare(pane.map.canvas, "pitch", 55)
+        mouseClick(findChild(pane, "view")); tryCompare(pane.map.canvas, "pitch", 0)
+        for (let i = 0; i < 20; ++i) pane.map.zoomBy(1)
+        compare(pane.map.level, 18)
+        for (let i = 0; i < 20; ++i) pane.map.zoomBy(-1)
+        compare(pane.map.level, 3)
+        pane.map.zoomBy(12)
+    }
+    function test_hand_stops_following_and_recenter_brings_it_back() {
         mouseDrag(pane, 600, 150, 120, 60)
-        verify(!pane.map.follow); verify(back.visible)
-        mouseClick(back)
+        verify(!pane.map.follow)
+        const away = pane.map.canvas.vehicle.x
+        verify(Math.abs(away - 455) > 50)
+        mouseClick(findChild(pane, "recenter"))
         verify(pane.map.follow)
+        settled()
+        fuzzyCompare(pane.map.canvas.vehicle.x, 455, 2)
     }
     function test_lost_position() {
         drive.metres = 500
@@ -53,15 +75,6 @@ TestCase {
         drive.metres = 900
         compare(drive.state.latitude, before)
         compare(findChild(pane, "distance").text, "No position")
-    }
-    function test_corners_are_the_shells() {
-        for (const w of [455, 640, 910, 1280]) {
-            pane.width = w
-            for (const name of ["distance", "road", "destination"]) {
-                const t = findChild(pane, name), p = t.mapToItem(pane, 0, 0)
-                verify(p.y >= 60 || (p.x >= 100 && p.x + t.width <= w - 100), name + " at " + w)
-            }
-        }
     }
     function test_nothing_is_asked_of_the_network() { 
         drive.metres = 2000

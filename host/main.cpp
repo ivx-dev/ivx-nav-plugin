@@ -12,6 +12,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QUrl>
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -43,28 +44,37 @@ int main(int argc, char** argv) {
     args.addOptions({{"view", "pane, full or card", "name", "pane"},
                      {"width", "of the place: 455, 640, 910, 1280 in the pane, 439, 894 in the middle", "px", "1280"},
                      {"height", "of it: 400 in the pane, 326 in the middle, 56 for the card", "px", "400"},
-                     {"map", "town (invented), day, or the address of a style's file", "name", "town"},
+                     {"maps", "a region made by maps/build.sh", "folder", "/bigdata/work/nav/maps/andorra"}, {"light", "the light theme"}, {"browse", "no destination yet"},
+                     {"search", "the search open with these words", "words"}, {"turned", "the heading is up"}, {"tilted", "3D"}, {"zoom", "3 to 18", "n"},
+                     {"map", "region, town (invented), day, or the address of a style's file", "name", "region"},
                      {"at", "where the drive begins", "m", "0"}, {"speed", "metres a second", "m/s", "13.9"},
                      {"rate", "positions a second", "n", "10"}, {"still", "do not drive"}, {"lost", "the position is lost"},
                      {"overview", "the whole way"}, {"grab", "save a picture and end", "file"}, {"seconds", "measure so long and end", "s"}});
     args.process(app);
 
     QString style = args.value("map");
+    const bool region = style == "region";
     if (style == "town" || style == "day") style = town::style(style == "town");
+    if (region) style = QUrl::fromLocalFile(args.value("maps") + (args.isSet("light") ? "/share/styles/3d" : "/share/styles/night") + "/style.json").toString();
 
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.setInitialProperties({{"view", args.value("view")}, {"mapStyle", style}, {"width", args.value("width").toInt()}, {"height", args.value("height").toInt()}});
+    engine.setInitialProperties({{"view", args.value("view")}, {"mapStyle", style}, {"dark", !args.isSet("light")}, {"query", args.value("search")}, {"turned", args.isSet("turned")}, {"tilted", args.isSet("tilted")}, {"zoom", args.value("zoom").toInt()}, {"width", args.value("width").toInt()}, {"height", args.value("height").toInt()}});
     engine.loadFromModule("NavigationHost", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
     auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
     auto* drive = window->property("drive").value<Drive*>();
     auto* map = window->findChild<navigation::MapCanvas*>();
+    if (region && !drive->load(args.value("maps") + "/routes")) {
+        std::fprintf(stderr, "no maps in %s: maps/build.sh makes them, --map town needs none\n", qPrintable(args.value("maps")));
+        return 2;
+    }
+    if (args.isSet("browse") || args.isSet("search")) drive->ask("stop", {});
     drive->setProperty("speed", args.value("speed").toDouble());
     drive->setProperty("rate", args.value("rate").toInt());
     drive->setMetres(args.value("at").toDouble());
     drive->setLost(args.isSet("lost"));
-    drive->setRunning(!args.isSet("still"));
+    drive->setRunning(!args.isSet("still") && !args.isSet("browse") && !args.isSet("search"));
     if (!args.isSet("seconds") && !args.isSet("grab")) return app.exec();
 
     static qint64 first = -1;
