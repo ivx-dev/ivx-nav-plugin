@@ -2,6 +2,7 @@
 
 #include "Attach.h"
 #include "Broker.h"
+#include "impl/Places.hh"
 #include "impl/Router.hh"
 #include "impl/Search.hh"
 #include "impl/Worker.hh"
@@ -41,6 +42,9 @@ struct NavigationPluginState {
     bool found = false;
     std::vector<system_navigation_NavPlace> results;
     std::unique_ptr<Worker<Wanted, std::vector<system_navigation_NavPlace>>> searcher;      // none: the tests' five places
+    // The kept places.
+    std::unique_ptr<KeptPlaces> places;
+    uint32_t placesRevision = 1;
     // A preview, and what is guided.
     uint32_t routes = 0;
     Route preview, route;

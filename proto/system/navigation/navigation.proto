@@ -105,7 +105,10 @@ message NavigationState {
     int32 speed_kmh = 27;
     bool simulated = 28;
     string maps = 29;
-    bool parked = 30;
+    uint32 places = 30;
+    string kept = 31;
+    bool saved = 32;
+    bool parked = 33;
 }
 
 message NavCar {
@@ -127,6 +130,29 @@ message NavRoutePart {
 
 message NavigationNow {
     // empty body
+}
+
+message NavKept {
+    NavPlace place = 1;
+    bool saved = 2;
+}
+
+message NavPlacesAsk {
+    // empty body
+}
+
+message NavPlaces {
+    uint32 places = 1;
+    repeated NavKept kept = 2;
+}
+
+message NavKeep {
+    bool saved = 1;
+}
+
+message NavForget {
+    string place = 1;
+    bool history = 2;
 }
 
 message NavSearch {

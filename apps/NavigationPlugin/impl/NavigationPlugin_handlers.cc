@@ -3,6 +3,7 @@
 // results." "A preview never starts guidance." It opens no network: nothing here would send anything to anyone.
 #include "lib/NavigationPlugin.hh"
 
+#include "Kept.h"
 #include "ParamsConfig.hh"
 #include "TimerService.hh"
 #include "lib/ivx_plugin_codecs.hh"
@@ -196,6 +197,10 @@ uint32_t remaining(const Route& r, uint32_t travelled) {
     return 0;
 }
 
+const system_navigation_NavPlace* destination(const NavigationPluginState& s) {
+    return s.guiding || s.arrived ? &s.route.to : s.preview.number ? &s.preview.to : nullptr;
+}
+
 NavigationState whole(const NavigationPluginState& s) {
     NavigationState m{};
     m.has_stamp = true;
@@ -228,6 +233,12 @@ NavigationState whole(const NavigationPluginState& s) {
     m.problem = s.problem;
     m.parked = parked(s);
     put(m.maps, s.maps);
+    m.places = s.placesRevision;
+    if (const auto* to = destination(s)) {
+        const auto* had = s.places->find(*to);
+        if (had) put(m.kept, had->place.id);
+        m.saved = had && had->saved;
+    }
     if (const auto* n = s.guiding ? next(s) : nullptr) {
         m.has_next = true;
         m.next = *n;
@@ -324,12 +335,19 @@ void encode(std::string& to, double from, double at) {
     to += char(left + 63);
 }
 
+// After each change of the kept places.
+void placed(NavigationPlugin& node, NavigationPluginState& s) {
+    ++s.placesRevision;
+    if (!s.places->written()) node.log().warn("the kept places cannot be written: they are gone with this process");
+}
+
 bool range(double v, double most) { return std::isfinite(v) && v >= -most && v <= most; }
 
 }  // namespace
 
 void NavigationPlugin::init(NavigationPluginState& s) {
     s.start = ivx::plugin::newStart();
+    s.places = std::make_unique<KeptPlaces>(ivx::plugin::folder(ivx::plugin::Folder::State, "navigation") + "/places");
     pg_watch<NavigationState>([this] { rt::post_info(*this, "listeners"); });
     const auto params = rt::get_config().node(kNodeName);
     if (params.boolean("stand_ins", false)) s.version = "stand-in 1";
@@ -467,11 +485,12 @@ NavigationAnswer NavigationPlugin::handle_call(const NavSearchDone& m, Navigatio
 
 NavigationAnswer NavigationPlugin::handle_call(const NavPreviewAsk& m, NavigationPluginState& s) {
     const auto p = std::find_if(s.results.begin(), s.results.end(), [&](const auto& one) { return std::string_view(one.id) == m.place; });
-    if (!s.found || p == s.results.end()) return answer(PLUGIN_NO_SUCH, *this, s);  // of the current search alone
+    const auto* kept = s.places->find(m.place);
+    if (!kept && (!s.found || p == s.results.end())) return answer(PLUGIN_NO_SUCH, *this, s);  // of the current search, or kept
     if (!valid(s)) return answer(PLUGIN_REFUSED, *this, s);  // no origin
     s.preview = {};
     s.arrived = false;
-    plan(s, *p, false);
+    plan(s, kept ? kept->place : *p, false);
     return answer(PLUGIN_OK, *this, s);
 }
 
@@ -483,7 +502,37 @@ NavigationAnswer NavigationPlugin::handle_call(const NavStart& m, NavigationPlug
     s.arrived = false;
     ++s.routeRevision;
     s.travelled = 0;
+    s.places->went(s.route.to);
+    placed(*this, s);
     advance(s);
+    return answer(PLUGIN_OK, *this, s);
+}
+
+NavPlaces NavigationPlugin::handle_call(const NavPlacesAsk&, NavigationPluginState& s) {
+    NavPlaces m{};
+    m.places = s.placesRevision;
+    for (const auto& k : s.places->all()) {
+        if (m.kept_count == std::size(m.kept)) break;
+        auto& one = m.kept[m.kept_count++];
+        one.has_place = true;
+        one.place = k.place;
+        one.saved = k.saved;
+    }
+    return m;
+}
+
+NavigationAnswer NavigationPlugin::handle_call(const NavKeep& m, NavigationPluginState& s) {
+    const auto* to = destination(s);
+    if (!to) return answer(PLUGIN_NO_SUCH, *this, s);
+    if (!s.places->save(*to, m.saved)) return answer(PLUGIN_REFUSED, *this, s);  // as many as there may be
+    placed(*this, s);
+    return answer(PLUGIN_OK, *this, s);
+}
+
+NavigationAnswer NavigationPlugin::handle_call(const NavForget& m, NavigationPluginState& s) {
+    if (m.history == (m.place[0] != 0)) return answer(PLUGIN_INVALID, *this, s);
+    if (!(m.history ? s.places->forgetHistory() : s.places->forget(m.place))) return answer(PLUGIN_NO_SUCH, *this, s);
+    placed(*this, s);
     return answer(PLUGIN_OK, *this, s);
 }
 

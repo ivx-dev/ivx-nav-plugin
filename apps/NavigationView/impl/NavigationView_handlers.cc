@@ -99,7 +99,8 @@ std::optional<NavigationState> NavigationInView::read(Ref& plugin) {
 QVariantMap NavigationInView::map(const State& s) {
     QVariantMap m{{"phase", word(s.phase)}, {"fix", word(s.fix)}, {"planning", s.planning}, {"found", s.found}, {"simulated", s.simulated},
                   {"preview", s.phase == NAV_PREVIEW ? s.preview : 0}, {"way", s.phase == NAV_BROWSING ? 0 : s.preview},
-                  {"destination", QString::fromUtf8(s.destination_name)}, {"maps", s.maps[0] != 0}};
+                  {"destination", QString::fromUtf8(s.destination_name)}, {"maps", s.maps[0] != 0},
+                  {"places", s.places}, {"kept", QString::fromUtf8(s.kept)}, {"saved", s.saved}};
     const bool somewhere = s.fix == NAV_FIX_VALID || s.fix == NAV_FIX_EXPIRED;
     if (somewhere) {
         m["latitude"] = s.latitude;
@@ -134,6 +135,27 @@ QVariantMap NavigationInView::map(const State& s) {
 std::optional<QVariantMap> NavigationInView::act(Ref& plugin, const ivx::ViewCall& call, const Tell& tell) {
     const auto number = call.arguments["number"].toUInt();
     if (call.operation == "route") return line(plugin, number);
+    if (call.operation == "places") {
+        const auto r = rt::call<NavPlaces>(plugin, NavPlacesAsk{}, 0, 1000);
+        if (r.tag != rt::CallTag::Reply) return std::nullopt;
+        QVariantList all;
+        for (size_t i = 0; i < r.reply.kept_count; ++i) {
+            const auto& k = r.reply.kept[i];
+            all.append(QVariantMap{{"id", QString::fromUtf8(k.place.id)}, {"name", QString::fromUtf8(k.place.name)}, {"where", QString::fromUtf8(k.place.where)},
+                                   {"latitude", k.place.latitude}, {"longitude", k.place.longitude}, {"saved", k.saved}});
+        }
+        return QVariantMap{{"done", true}, {"places", all}};
+    }
+    if (call.operation == "keep") {
+        NavKeep m{};
+        m.saved = call.arguments["saved"].toBool();
+        return asked(plugin, m, tell);
+    }
+    if (call.operation == "forget") {
+        NavForget m{};
+        m.history = call.arguments["history"].toBool();
+        if (m.history || put(m.place, call.arguments["place"])) return asked(plugin, m, tell);
+    }
     if (call.operation == "reroute") return asked(plugin, NavReroute{}, tell);
     if (call.operation == "stop") return asked(plugin, NavStop{}, tell);
     if (call.operation == "start") {

@@ -6,7 +6,7 @@ QtObject {
     required property QtObject model
     property bool lined: true           // false: nobody draws the way
     // Typing is allowed while the car is known to be parked: IVI Core's word. What is shown while the presenter is away may be old.
-    readonly property var state: Object.assign({ phase: "browsing", fix: "none" }, model.state, { parked: model.typing === true },
+    readonly property var state: Object.assign({ phase: "browsing", fix: "none" }, model.state, { parked: model.typing === true, kept_places: places },
                                                model.available || !model.state.fix || model.state.fix === "none" ? {} : { fix: "expired" })
     readonly property string style: model.state.style || ""
     property var route: []
@@ -15,7 +15,7 @@ QtObject {
     readonly property int way: model.available ? model.state.way || 0 : -1
     property int read: -1               // -1: none; asked anew after the presenter was away, which counts from the beginning then
     onWayChanged: fetch()
-    Component.onCompleted: fetch()
+    Component.onCompleted: { fetch(); fetchPlaces() }
     function fetch() {
         if (!lined || way === read) return
         if (way < 0) { read = -1; return }
@@ -30,11 +30,30 @@ QtObject {
     }
     property Timer again: Timer { interval: 1000; onTriggered: service.fetch() }
 
+    // The kept places are read once for each change of them.
+    property var places: []
+    readonly property int change: lined && model.available ? model.state.places || -1 : -1   // counted from 1
+    property int have: -1
+    onChangeChanged: fetchPlaces()
+    function fetchPlaces() {
+        if (change === have) return
+        have = change
+        if (change < 0) return
+        const number = change
+        if (!model.call("places", {}, (came, reply) => {
+            if (service.change !== number) return
+            if (came && reply.places) service.places = reply.places
+            else { service.have = -1; service.againPlaces.restart() }
+        })) { have = -1; againPlaces.restart() }
+    }
+    property Timer againPlaces: Timer { interval: 1000; onTriggered: service.fetchPlaces() }
+
     // Of what is typed only the newest is asked for, one at a time.
     property bool asking: false
     property var next: null
     function ask(what, value) {
-        if (what !== "search") return void model.call(what, what === "preview" ? { place: value } : what === "start" ? { number: value } : {})
+        if (what !== "search") return void model.call(what, what === "preview" ? { place: value } : what === "start" ? { number: value }
+                                                              : what === "keep" ? { saved: value } : what === "forget" ? (value ? { place: value } : { history: true }) : {})
         if (!value) return
         if (asking) { next = value; return }
         asking = model.call("search", { words: value }, () => {

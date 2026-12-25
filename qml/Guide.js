@@ -10,6 +10,12 @@ var DIRS = {
 function icon(step) { return step && DIRS[step.turn] || "" }
 
 function known(n) { return typeof n === "number" && isFinite(n) && n >= 0 }
+// From the car to a place, straight; unknown without a position
+function away(state, p) {
+    if (state.fix !== "valid" || typeof state.latitude !== "number") return undefined
+    var r = Math.PI / 180, x = (p.longitude - state.longitude) * r * Math.cos((p.latitude + state.latitude) / 2 * r)
+    return 6371008.8 * Math.sqrt(x * x + Math.pow((p.latitude - state.latitude) * r, 2))
+}
 function distance(m) {
     if (!known(m)) return "–"
     return m < 160 ? Math.round(m / 50) * 50 + " m" : (m / 1000).toFixed(1) + " km"

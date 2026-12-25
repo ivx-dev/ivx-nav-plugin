@@ -48,8 +48,12 @@ using NavPromptNext = system_navigation_NavPromptNext;
 using NavPromptAnswer = system_navigation_NavPromptAnswer;
 using NavRouteAsk = system_navigation_NavRouteAsk;
 using NavRoutePart = system_navigation_NavRoutePart;
-using NavFix = system_navigation_NavFix;
+using NavPlacesAsk = system_navigation_NavPlacesAsk;
+using NavPlaces = system_navigation_NavPlaces;
+using NavKeep = system_navigation_NavKeep;
 using NavigationAnswer = system_navigation_NavigationAnswer;
+using NavForget = system_navigation_NavForget;
+using NavFix = system_navigation_NavFix;
 using NavCar = system_navigation_NavCar;
 using NavSearch = system_navigation_NavSearch;
 using NavSearchDone = system_navigation_NavSearchDone;
@@ -194,6 +198,15 @@ public:
                                             NavigationPluginState& s);
 
     NavRoutePart handle_call(const NavRouteAsk& req,
+                                            NavigationPluginState& s);
+
+    NavPlaces handle_call(const NavPlacesAsk& req,
+                                            NavigationPluginState& s);
+
+    NavigationAnswer handle_call(const NavKeep& req,
+                                            NavigationPluginState& s);
+
+    NavigationAnswer handle_call(const NavForget& req,
                                             NavigationPluginState& s);
 
     NavigationAnswer handle_call(const NavFix& req,

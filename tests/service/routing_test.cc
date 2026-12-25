@@ -136,6 +136,10 @@ int main(int, char** argv) {
     mux.start();
     const std::string log = std::string(getenv("TEST_TMPDIR")) + "/log";
 
+    const std::string state = std::string(getenv("TEST_TMPDIR")) + "/state";
+    CHECK(mkdir(state.c_str(), 0700) == 0 && mkdir((state + "/navigation").c_str(), 0700) == 0);
+    setenv("IVX_PLUGIN_STATE", state.c_str(), 1);
+
     // ---- With no maps on the unit it says so, and invents no way.
     run(argv[1], "/nowhere", log);
     CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
@@ -255,12 +259,55 @@ int main(int, char** argv) {
     CHECK(!now().parked);
     std::puts("PASS RT-08 parked while it is known, and not when it is not known any more");
 
+    // ---- What is kept: where somebody was guided to, not what was only looked at; over a crash too.
+    const auto kept = [] {
+        const auto p = ask<NavPlaces>(NavPlacesAsk{});
+        std::string out;
+        for (size_t i = 0; i < p.kept_count; ++i) out += std::string(p.kept[i].saved ? "*" : "") + p.kept[i].place.name + "; ";
+        return out;
+    };
+    const auto keep = [](bool saved) { NavKeep m{}; m.saved = saved; return ask<NavigationAnswer>(m).reason; };
+    const auto forget = [](const std::string& id, bool history) { NavForget m{}; put(m.place, id); m.history = history; return ask<NavigationAnswer>(m).reason; };
+    CHECK(kept() == "Hill Bakery; " && keep(true) == PLUGIN_NO_SUCH);        // guided to in RT-04; the library was a preview
+    s = to("library");
+    CHECK(!s.kept[0] && !s.saved && start(s.preview) == PLUGIN_OK && kept() == "Old Library; Hill Bakery; ");
+    CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);             // while guided, the star is the guided place's
+    s = to("bakery");
+    const uint32_t before = s.places;
+    CHECK(s.kept[0] && !s.saved && keep(true) == PLUGIN_OK && now().saved && now().places == before + 1);
+    CHECK(kept() == "*Hill Bakery; Old Library; ");
+    const std::string places = std::string(getenv("TEST_TMPDIR")) + "/state/navigation/places";
+    struct stat of{};
+    CHECK(stat(places.c_str(), &of) == 0 && (of.st_mode & 0777) == 0600);
     CHECK(networked(process) == 0);
+    end();
+    const auto noted = [&] {
+        std::ifstream in(log);
+        const std::string text{std::istreambuf_iterator<char>(in), {}};
+        for (const char* secret : {"59.9", "10.7", "Northway", "Bakery", "bakery", "Library", "Harbour", "stelle", "Probstadt"}) CHECK(text.find(secret) == std::string::npos);
+        return text.size();
+    };
+    size_t logged = noted();
+    run(argv[1], town, log);
+    CHECK(kept() == "*Hill Bakery; Old Library; ");
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK && preview(ask<NavPlaces>(NavPlacesAsk{}).kept[1].place.id) == PLUGIN_OK);   // without a search
+    s = settled();
+    CHECK(s.phase == NAV_PREVIEW && std::string(s.destination_name) == "Old Library" && s.kept[0]);
+    CHECK(forget("", false) == PLUGIN_INVALID && forget("nowhere", false) == PLUGIN_NO_SUCH && forget("", true) == PLUGIN_OK && kept() == "*Hill Bakery; ");
+    CHECK(forget(ask<NavPlaces>(NavPlacesAsk{}).kept[0].place.id, false) == PLUGIN_OK && kept() == "");
+    CHECK(stat(places.c_str(), &of) == 0 && of.st_size == 0);
+    logged += noted();
+    end();
+    std::ofstream(places) << "went\tnonsense\n";
+    run(argv[1], town, log);
+    CHECK(kept() == "" && stat((places + ".unreadable").c_str(), &of) == 0);
+    std::puts("PASS RT-10 saved places and the last destinations are kept over a crash, readable to it alone; deleted, they are gone from the file; a broken file is put aside");
+
     end();
     std::ifstream in(log);
     const std::string text{std::istreambuf_iterator<char>(in), {}};
     for (const char* secret : {"59.9", "10.7", "Northway", "Bakery", "bakery", "Harbour", "stelle", "Probstadt"}) CHECK(text.find(secret) == std::string::npos);
-    std::printf("PASS RT-09 no network socket, and no position, road or place in its %zu bytes of log\n", text.size());
+    std::printf("PASS RT-09 no network socket, and no position, road or place in its %zu bytes of log\n", logged + text.size());
     std::fflush(stdout);
     return 0;
 }

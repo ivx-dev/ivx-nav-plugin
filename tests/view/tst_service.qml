@@ -116,6 +116,32 @@ TestCase {
         pane.place.search.close()
         verify(findChild(pane, "close").visible)
     }
+    function test_kept_places() {
+        const pane = made(panes, { phase: "browsing", fix: "valid", latitude: 45.65, longitude: 25.6, maps: true, places: 1 }), calls = pane.model.calls
+        compare(calls.length, 1); compare(calls[0][0], "places")
+        calls[0][2](true, { done: true, places: [{ id: "k1", name: "Home", where: "Town", latitude: 45.66, longitude: 25.6, saved: true },
+                                                 { id: "k2", name: "Old Library", where: "", latitude: 45.75, longitude: 25.6, saved: false }] })
+        pane.place.search.open()
+        const list = findChild(pane, "results")
+        compare(list.count, 2)                                            // while driving too: a tap is enough
+        verify(list.itemAtIndex(0).away > 1000 && list.itemAtIndex(0).away < 1200)
+        mouseClick(list.itemAtIndex(1))
+        compare(calls[1][0], "preview"); compare(calls[1][1].place, "k2")
+        const all = findChild(pane, "forgetHistory")
+        mouseClick(all); compare(calls.length, 2)                         // the first tap only asks
+        mouseClick(all); compare(calls[2][0], "forget"); compare(calls[2][1].history, true)
+        pane.model.state = { phase: "preview", preview: 5, fix: "valid", way: 0, destination: "Old Library", maps: true, places: 1, kept: "k2", saved: false }
+        waitForRendering(pane)                                            // the two buttons side by side
+        mouseClick(findChild(pane, "save"))
+        compare(calls[3][0], "keep"); compare(calls[3][1].saved, true)
+        mouseClick(findChild(pane, "forget"))
+        compare(calls[4][0], "forget"); compare(calls[4][1].place, "k2")
+        pane.model.state = { phase: "browsing", places: 2, maps: true }
+        compare(calls[5][0], "places")
+        calls[5][2](true, { done: true, places: [] })
+        compare(list.count, 0)
+        verify(!all.visible)
+    }
     function test_signs() {
         const pane = made(panes)
         pane.closable = pane.foldable = true

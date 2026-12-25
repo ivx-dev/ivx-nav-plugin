@@ -15,7 +15,10 @@ Rectangle {
     readonly property bool wide: width >= 880
     // Typing needs a car that is known to stand (the Vehicle Observer's word, through the state)
     readonly property bool parked: state.parked === true
-    readonly property var rows: query !== "" && state.found ? state.results || [] : []
+    // Before anything is typed: the kept places, which a tap is enough for, also while driving
+    readonly property var kept: state.kept_places || []
+    readonly property var rows: query !== "" ? (state.found ? state.results || [] : []) : kept
+    readonly property bool history: query === "" && kept.some(p => !p.saved)
     readonly property var preview: state.phase === "preview" ? state : null
     color: Theme.bg
     visible: opened
@@ -105,7 +108,7 @@ Rectangle {
                 spacing: 10
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "lock-closed-outline"; size: 40; color: Theme.tx2 }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Typing is available in Park"; font.pixelSize: 20; font.weight: Font.Bold }
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Ask for the destination instead."; color: Theme.tx2; font.pixelSize: 16 }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: search.kept.length ? "Choose a saved place or a recent destination." : "Ask for the destination instead."; color: Theme.tx2; font.pixelSize: 16 }
             }
         }
 
@@ -143,8 +146,10 @@ Rectangle {
                     width: list.width
                     height: 60
                     radius: 14
-                    color: index === 0 ? Theme.accSoft : "transparent"
-                    Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "location-outline"; size: 22; color: Theme.acc }
+                    readonly property bool known: search.query === ""
+                    readonly property var away: known ? Guide.away(search.state, r) : r.away_m
+                    color: index === 0 && !known ? Theme.accSoft : "transparent"
+                    Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: !res.known ? "location-outline" : res.r.saved ? "star" : "time-outline"; size: 22; color: Theme.acc }
                     Column {
                         x: 50
                         width: parent.width - 50 - 80
@@ -153,12 +158,28 @@ Rectangle {
                         Label { width: parent.width; visible: text !== ""; text: res.r.where || ""; color: Theme.tx2; font.pixelSize: 13; elide: Text.ElideRight }
                     }
                     Num {
-                        visible: Guide.known(res.r.away_m)
+                        visible: Guide.known(res.away)
                         anchors.right: parent.right; anchors.rightMargin: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Guide.distance(res.r.away_m); color: Theme.tx2; font.pixelSize: 14; font.weight: Font.DemiBold
+                        text: Guide.distance(res.away); color: Theme.tx2; font.pixelSize: 14; font.weight: Font.DemiBold
                     }
                     TapHandler { onTapped: search.asked("preview", res.r.id) }
+                }
+                // A second tap, within four seconds: nothing is gone by one slip of a finger
+                footer: Item {
+                    width: list.width
+                    height: search.history ? 60 : 0
+                    visible: search.history
+                    Rectangle {
+                        objectName: "forgetHistory"
+                        property bool sure: false
+                        anchors { fill: parent; topMargin: 6; bottomMargin: 6 }
+                        radius: 24
+                        color: sure ? Theme.heat : Theme.track
+                        Label { anchors.centerIn: parent; text: parent.sure ? "Tap again to delete" : "Delete history"; color: parent.sure ? Theme.onAlert : Theme.tx2; font.pixelSize: 16; font.weight: Font.DemiBold }
+                        Timer { id: calm; interval: 4000; onTriggered: parent.sure = false }
+                        TapHandler { onTapped: if (parent.sure) { parent.sure = false; search.asked("forget", "") } else { parent.sure = true; calm.restart() } }
+                    }
                 }
                 Label {
                     objectName: "nothing"
@@ -183,6 +204,24 @@ Rectangle {
                     Num { anchors.baseline: min.baseline; text: Guide.distance(search.state.remaining_m); color: Theme.tx2; font.pixelSize: 18 }
                 }
                 Label { text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.state.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
+            }
+            // To save the place, and to forget it
+            Row {
+                visible: !!search.preview
+                anchors { right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 90 }
+                spacing: 10
+                component Do: Rectangle {
+                    id: it
+                    property string icon
+                    property color ink: Theme.tx2
+                    signal tapped
+                    width: 48; height: 48; radius: 24
+                    color: Theme.track
+                    Icon { anchors.centerIn: parent; name: it.icon; size: 22; color: it.ink }
+                    TapHandler { onTapped: it.tapped() }
+                }
+                Do { objectName: "forget"; visible: !!search.state.kept; icon: "trash-outline"; onTapped: search.asked("forget", search.state.kept) }
+                Do { objectName: "save"; icon: search.state.saved ? "star" : "star-outline"; ink: search.state.saved ? Theme.acc : Theme.tx2; onTapped: search.asked("keep", !search.state.saved) }
             }
             Rectangle {
                 objectName: "start"

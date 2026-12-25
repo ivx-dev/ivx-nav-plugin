@@ -47,7 +47,7 @@ element by element (`THIRD_PARTY_LICENSES.md`). What differs:
 | no buttons for trails and recording | a record of where the car went: not kept until the owner says so |
 | no button for the voice | who speaks is not decided |
 | the search's first line above both halves; under 880 wide the list alone, no keyboard | the corners; no room |
-| no saved and recent places | none are kept |
+| saved and recent places have "Delete history", and the preview a star and a bin | Godwit's are a fixed list |
 | typing only when the car is known to stand; Godwit asks for the gear P | a state nobody told is not "parked" |
 | "No position" in the manoeuvre card, the vehicle pale; Godwit falls back to a fixed place | guidance stands still without a position |
 | no short messages ("Recentered") and no fade at the start | the shell's |
@@ -101,7 +101,7 @@ Where the service needs an answer it takes the one of the page of choices' "what
 | 2. the provider of routes and search | Valhalla for routes, an index of our own for the search, on the unit |
 | 3. the position | the car's exact position, read by this process alone, kept no longer than guidance needs |
 | 4. what is drawn and what is said | neither: the state and the prompt are given to whoever asks, nobody asks yet |
-| 5. destinations and history | none kept: a route lives while it is guided, nothing is written |
+| 5. destinations and history | decided: kept (25 December 2026). Twelve saved places and the last twelve destinations, in the plugin's own folder on the unit (`impl/Places.cc`); each can be deleted, and the history at once. No time beside them, no track of where the car went, nothing of them in a log. They are the car's, not one profile's |
 | 6. Nina's part | none: no tool of hers, no words for her model |
 
 ## Coverage and limits (VAL-IT33: "record available route coverage and provider limitations")

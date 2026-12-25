@@ -16,6 +16,7 @@ cc_library(
     name = "navigation_state",
     hdrs = [
         "NavigationPlugin_state.hh",
+        "Places.hh",
         "Router.hh",
         "Search.hh",
         "Worker.hh",
@@ -44,6 +45,7 @@ cc_library(
     name = "navigation_impl",
     srcs = [
         "NavigationPlugin_handlers.cc",
+        "Places.cc",
     ],
     copts = [
         "-std=c++17",

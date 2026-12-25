@@ -1,0 +1,34 @@
+// The places that are kept, in the plugin's own folder: saved ones, and where somebody was guided to. None of it in any log.
+#pragma once
+
+#include "system/navigation/navigation.pb.h"
+
+#include <string>
+#include <vector>
+
+namespace system_navigation {
+
+class KeptPlaces {
+public:
+    static constexpr size_t Most = 12;                               // of each kind
+    struct Kept { system_navigation_NavPlace place; bool saved; };
+
+    explicit KeptPlaces(std::string file);                               // reads it; one that cannot be read is put aside
+    const std::vector<Kept>& all() const { return m_all; }           // the saved ones first, the newest first
+    const Kept* find(const system_navigation_NavPlace& place) const; // by where it is: a search numbers its results anew
+    const Kept* find(const std::string& id) const;
+    void went(const system_navigation_NavPlace& to);
+    bool save(const system_navigation_NavPlace& place, bool saved);  // false: there are enough
+    bool forget(const std::string& id);                              // false: none has it
+    bool forgetHistory();
+    bool written() const { return m_written; }                       // else they are gone with the process
+
+private:
+    void put(Kept one);
+    void write();
+    std::string m_file;
+    std::vector<Kept> m_all;
+    bool m_written = true;
+};
+
+}  // namespace system_navigation
