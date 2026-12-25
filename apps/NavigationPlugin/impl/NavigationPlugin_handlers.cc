@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <string_view>
 
@@ -34,6 +35,23 @@ constexpr Known Places[] = {
     {"bakery", "Hill Bakery", 59.9300, 10.7600},  {"library", "Old Library", 59.9200, 10.7300},
     {"school", "North School", 59.9400, 10.7700},
 };
+// What it reads of the car: where it is, and nothing that is not needed for that. Three seconds without a publication: lost.
+enum Signal { Latitude, Longitude, Heading, Speed_, Fix };
+std::vector<ivx::vehicle::Row> signals() {
+    using ivx::vehicle::Kind;
+    const auto row = [](std::string_view path, float low, float high) {
+        ivx::vehicle::Row r;
+        r.path = path, r.low = low, r.high = high, r.age = 3000;
+        return r;
+    };
+    auto fix = row("Vehicle.CurrentLocation.GNSSReceiver.FixType", 0, 8);
+    fix.kind = Kind::Word;
+    fix.words = {"NONE", "TWO_D", "TWO_D_SATELLITE_BASED_AUGMENTATION", "TWO_D_GROUND_BASED_AUGMENTATION", "TWO_D_SATELLITE_AND_GROUND_BASED_AUGMENTATION",
+                 "THREE_D", "THREE_D_SATELLITE_BASED_AUGMENTATION", "THREE_D_GROUND_BASED_AUGMENTATION", "THREE_D_SATELLITE_AND_GROUND_BASED_AUGMENTATION"};
+    return {row("Vehicle.CurrentLocation.Latitude", -90, 90), row("Vehicle.CurrentLocation.Longitude", -180, 180),
+            row("Vehicle.CurrentLocation.Heading", 0, 360), row("Vehicle.Speed", -100, 500), fix};
+}
+constexpr uint32_t Look = 200;    // ms, how often
 constexpr uint32_t Ahead = 200;   // metres before a manoeuvre that its prompt is made
 constexpr auto PromptLasts = std::chrono::seconds(10);
 constexpr double Speed = 13.9;    // m/s, for the duration: 50 km/h
@@ -190,6 +208,9 @@ NavigationState whole(const NavigationPluginState& s) {
                                                                                         : system_navigation_NavFixState_NavFixState_NAV_FIX_EXPIRED;
     m.latitude = s.at.latitude;
     m.longitude = s.at.longitude;
+    m.heading = s.heading;
+    m.speed_kmh = s.speed;
+    m.simulated = s.simulated;
     m.query = s.query;
     put(m.searched, s.searched);
     m.found = s.found;
@@ -219,13 +240,14 @@ NavigationState whole(const NavigationPluginState& s) {
     return m;
 }
 
-void arm(NavigationPlugin& node, const NavigationPluginState& s) {  // at the next moment that changes what is true
+void arm(NavigationPlugin& node, NavigationPluginState& s) {  // at the next moment that changes what is true
     auto when = Clock::time_point::max();
     if (valid(s)) when = std::min(when, s.fixUntil);
     if (remote(s)) when = std::min(when, s.remoteUntil);
     if (parked(s)) when = std::min(when, s.parkedUntil);
     for (const auto& w : s.prompts) when = std::min(when, w.until);
-    if (when == Clock::time_point::max()) return;
+    if (when >= s.checkAt) return;  // one comes before that, and looks again
+    s.checkAt = when;
     const auto ms = std::chrono::duration_cast<milliseconds>(when - Clock::now()).count();
     rt::process_timers().send_after(uint32_t(std::max<long long>(1, ms + 1)), node, "check");
 }
@@ -235,6 +257,27 @@ void tell(NavigationPlugin& node, NavigationPluginState& s) {
     ++s.revision;
     node.broadcast_events_navigation_state(whole(s));
     arm(node, s);
+}
+
+// Where the car is now. A fix that the receiver itself calls none is lost at once, though a place is still said.
+void look(NavigationPlugin& node, NavigationPluginState& s) {
+    const auto is = s.car->now();
+    const auto whole = [&](Signal i) { return is[i] ? int(std::lround(is[i]->exact)) : -1; };
+    if (!is[Latitude] || !is[Longitude] || (is[Fix] && *is[Fix] == 0)) {
+        if (!valid(s)) return;
+        s.fixUntil = Clock::now();
+        s.speed = -1;
+        return tell(node, s);
+    }
+    const Point at{is[Latitude]->exact, is[Longitude]->exact};
+    const int heading = is[Heading] ? whole(Heading) % 360 : s.heading, speed = is[Speed_] ? std::abs(whole(Speed_)) : -1;
+    const bool same = valid(s) && at.latitude == s.at.latitude && at.longitude == s.at.longitude && heading == s.heading && speed == s.speed;
+    s.fixed = true;
+    s.fixUntil = Clock::time_point::max();  // until it is seen to be lost
+    s.at = at, s.heading = heading, s.speed = speed;
+    if (same) return;
+    advance(s);
+    tell(node, s);
 }
 
 NavigationAnswer answer(PluginReason reason, NavigationPlugin& node, NavigationPluginState& s) {
@@ -300,6 +343,14 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             [search = std::shared_ptr(bundleSearch(maps))](const auto& wanted, const auto& given_up) { return search->find(wanted, given_up); },
             [this] { rt::post_info(*this, "searched"); });
     }
+    const auto set = [](const char* name) { const char* value = std::getenv(name); return std::string(value ? value : ""); };
+    if (const auto address = set("IVX_VEHICLE_BROKER"); !address.empty()) {
+        s.simulated = set("IVX_VEHICLE_KIND") != "vehicle";
+        s.car = std::make_unique<ivx::vehicle::Broker>(
+            ivx::vehicle::Broker::To{address, set("IVX_VEHICLE_BROKER_CA"), set("IVX_VEHICLE_BROKER_NAME"), set("IVX_VEHICLE_BROKER_TOKEN"), ""},
+            signals(), [this](const std::string& words) { log().info(words.c_str()); });  // of the connection, never a value
+        rt::post_info(*this, "car");
+    }
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "navigation", s.start, "0.1.0", ""});
 }
 
@@ -319,7 +370,14 @@ void NavigationPlugin::handle_info(const char* info, NavigationPluginState& s) {
         s.found = true;
         tell(*this, s);
     }
-    if (what == "check") tell(*this, s);  // a fix, a remote cue or a prompt has expired
+    if (what == "car") {
+        look(*this, s);
+        rt::process_timers().send_after(Look, *this, "car");
+    }
+    if (what == "check" && Clock::now() >= s.checkAt) {  // a fix, a remote cue or a prompt may have expired
+        s.checkAt = Clock::time_point::max();
+        tell(*this, s);
+    }
 }
 
 NavigationState NavigationPlugin::handle_call(const NavigationNow&, NavigationPluginState& s) {
@@ -341,8 +399,10 @@ NavPromptAnswer NavigationPlugin::handle_call(const NavPromptNext&, NavigationPl
 
 NavigationAnswer NavigationPlugin::handle_call(const NavFix& m, NavigationPluginState& s) {
     if (!range(m.latitude, 90) || !range(m.longitude, 180) || !m.lasts_ms || m.lasts_ms > 60000) return answer(PLUGIN_INVALID, *this, s);
+    if (s.car) return answer(PLUGIN_REFUSED, *this, s);
     s.fixed = true;
     s.at = {m.latitude, m.longitude};
+    s.heading = range(m.heading, 360) ? (int(std::lround(m.heading)) + 360) % 360 : -1;
     s.fixUntil = Clock::now() + milliseconds(m.lasts_ms);
     advance(s);
     return answer(PLUGIN_OK, *this, s);

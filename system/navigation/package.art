@@ -1,6 +1,7 @@
 // Navigation (IVX-INF 4.1): position, search, routing and guidance, the service alone. Browsing, a preview and guiding
 // are apart: a preview never starts guidance. Offline: routes are Valhalla's and names an index's, of the maps on the
-// unit; its position is the one a stand-in sets; it opens no network.
+// unit; its position is the car's, read from the vehicle's Databroker (ivx-hmi vehicle/link) and given to nobody else, or,
+// where no Databroker is named, the one a stand-in sets. It opens no other connection.
 // Not in an image. After a change: scripts/generate.
 package system.navigation
 
@@ -94,6 +95,9 @@ message NavigationState {
     NavProblem problem                      // of the last one asked for
     uint32 remaining_s
     NavManoeuvre after                      // the manoeuvre after next
+    int32 heading                           // of the car, degrees from north; -1: not known
+    int32 speed_kmh                         // -1: not known
+    bool simulated                          // the position is no real car's
     bool parked                             // known to be; false also when it is not known: nothing may ask for typing
 }
 message NavCar { bool parked  uint32 lasts_ms }                    // the car's state; after it, not known
@@ -121,7 +125,7 @@ interface clientServer   NavigationControl {
     operation Now(in request: NavigationNow) returns NavigationState            // reads
     operation PromptNext(in request: NavPromptNext) returns NavPromptAnswer     // reads, and a prompt given is given once
     operation Route(in request: NavRouteAsk) returns NavRoutePart               // reads
-    operation Fix(in request: NavFix) returns NavigationAnswer                  // the position's stand-in
+    operation Fix(in request: NavFix) returns NavigationAnswer                  // the position's stand-in; refused where a Databroker is named
     operation Car(in request: NavCar) returns NavigationAnswer                  // the car's state's stand-in
     operation Search(in request: NavSearch) returns NavigationAnswer
     operation SearchDone(in request: NavSearchDone) returns NavigationAnswer    // the search's stand-in's, in tests

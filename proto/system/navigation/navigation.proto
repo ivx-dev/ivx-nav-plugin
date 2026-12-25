@@ -101,7 +101,10 @@ message NavigationState {
     NavProblem problem = 23;
     uint32 remaining_s = 24;
     NavManoeuvre after = 25;
-    bool parked = 26;
+    int32 heading = 26;
+    int32 speed_kmh = 27;
+    bool simulated = 28;
+    bool parked = 29;
 }
 
 message NavCar {

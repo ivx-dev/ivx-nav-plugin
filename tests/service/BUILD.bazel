@@ -25,6 +25,18 @@ cc_test(
     deps = ["//apps/NavigationPlugin/lib:navigation_lib"],
 )
 
+# With the vehicle's Databroker itself, of the image's version, and a car that says where it is.
+cc_test(
+    name = "position_test",
+    size = "small",
+    srcs = ["position_test.cc"],
+    args = ["$(rootpath //apps/NavigationPlugin/main:navigation)", "tests/service/town", "$(rootpath @ivx_hmi//vehicle/link:databroker_program)", "$(rootpath vss.json)"],
+    copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = ["key.pub", "vss.json", "//apps/NavigationPlugin/main:navigation", "@ivx_hmi//vehicle/link:databroker_program"] + glob(["town/**"]),
+    tags = ["block-network", "resources:tipc:1"],
+    deps = ["//apps/NavigationPlugin/lib:navigation_lib", "@ivx_hmi//vehicle/link:databroker"],
+)
+
 cc_binary(
     name = "look",
     srcs = ["look.cc"],

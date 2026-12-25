@@ -46,9 +46,9 @@ genrule(
     name = "protos",
     srcs = glob(["proto/descriptors/*.proto"]),
     outs = ["generated/valhalla/proto/%s.pb.%s" % (p, e) for p in PROTOS for e in ("h", "cc")],
-    cmd = "$(execpath @protobuf//:protoc) --proto_path=$$(dirname $(execpath proto/descriptors/api.proto)) " +
+    cmd = "$(execpath @noble_grpc//:protoc) --proto_path=$$(dirname $(execpath proto/descriptors/api.proto)) " +
           "--cpp_out=$(RULEDIR)/generated/valhalla/proto $(SRCS)",
-    tools = ["@protobuf//:protoc"],
+    tools = ["@noble_grpc//:protoc"],
 )
 
 cc_library(
@@ -93,7 +93,7 @@ cc_library(
         "@boost.smart_ptr",
         "@boost.tokenizer",
         "@boost.variant",
-        "@protobuf",
+        "@noble_grpc//:grpc++",  # for its protobuf alone
         "@valhalla_date//:headers",
         "@valhalla_flatbush//:headers",
         "@valhalla_protozero//:headers",

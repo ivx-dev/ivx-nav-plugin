@@ -1,0 +1,60 @@
+{
+ "Vehicle": {
+  "type": "branch",
+  "description": "What navigation reads of a car",
+  "children": {
+   "Speed": {
+    "type": "sensor",
+    "datatype": "float",
+    "description": "as in VSS 6.0",
+    "unit": "km/h"
+   },
+   "CurrentLocation": {
+    "type": "branch",
+    "description": "Where it is",
+    "children": {
+     "Latitude": {
+      "type": "sensor",
+      "datatype": "double",
+      "description": "as in VSS 6.0",
+      "min": -90,
+      "max": 90,
+      "unit": "degrees"
+     },
+     "Longitude": {
+      "type": "sensor",
+      "datatype": "double",
+      "description": "as in VSS 6.0",
+      "min": -180,
+      "max": 180,
+      "unit": "degrees"
+     },
+     "Heading": {
+      "type": "sensor",
+      "datatype": "double",
+      "description": "as in VSS 6.0",
+      "min": 0,
+      "max": 360,
+      "unit": "degrees"
+     },
+     "GNSSReceiver": {
+      "type": "branch",
+      "description": "The receiver",
+      "children": {
+       "FixType": {
+        "type": "sensor",
+        "datatype": "string",
+        "description": "as in VSS 6.0",
+        "allowed": [
+         "NONE",
+         "TWO_D",
+         "THREE_D"
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

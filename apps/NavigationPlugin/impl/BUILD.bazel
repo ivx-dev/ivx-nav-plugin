@@ -26,6 +26,7 @@ cc_library(
     copts = ["-std=c++17", "-fPIC"],
     deps = [
         "@ivx_hmi//plugins/common:plugin",
+        "@ivx_hmi//vehicle/link",
         "@pero_theia//platform/runtime:runtime",
         "//proto:platform_protos",
     ],

@@ -1,7 +1,7 @@
 # The car's navigation (plugin 20, `system.navigation`)
 
 A map and turn-by-turn guidance. In no image yet, and the two halves do not meet yet: the view is driven by a played
-drive, the presenter's service by its stand-ins. Aarch64 is not built yet.
+drive, the presenter's service by the vehicle's Databroker or a test. Aarch64 is not built yet.
 
 | Folder | What |
 |---|---|
@@ -59,16 +59,19 @@ prompt is given; a reroute is a new route revision and every prompt of the old o
 side's focus and is checked again when it is asked for (`PromptNext`), given once; a remote display's cue expires on its own
 and local guidance does not need it.
 
-The service is offline and opens no network:
+The service is offline: it opens one connection, to the vehicle's Databroker where one is named, and no other:
 
 - **the ways: Valhalla 3.9.3 in the process** (`impl/Valhalla.cc`), of the bundle's tiles (`maps` in `config/navigation.json`).
   Built from its source by Bazel (`third_party/valhalla/`) without its HTTP client and its server. It works on a thread
-  of its own (`impl/Planner.cc`): the service goes on answering (`planning`), what is guided stays until the new way is
+  of its own (`impl/Worker.hh`): the service goes on answering (`planning`), what is guided stays until the new way is
   there, and of several asked for the last alone counts. Without maps it says `NAV_NO_ROUTING`; it never invents a way.
   Its log is off, for it would have positions;
 - the line on the map: `Route`, in parts of 4 kB, read once for each `preview` number;
-- the position: a stand-in, `Fix`, a point with its expiry (`lasts_ms`, at most a minute). To be read from the Databroker
-  through ivx-hmi's `vehicle/link`, by this process alone;
+- **the position: the car's**, read by this process alone from the KUKSA Databroker (ivx-hmi's `vehicle/link`, told by its
+  environment `IVX_VEHICLE_BROKER…`): latitude, longitude, heading, speed and the receiver's kind of fix, looked at five
+  times a second. `FixType` `NONE`, or three seconds without a publication: the fix is lost. Its age is reckoned from when
+  it arrived, never from the signal's own `Timestamp`. It is in no log and goes to nobody but this plugin's view. Where no
+  Databroker is named: a stand-in, `Fix`, a point with its expiry, for tests; where one is named `Fix` is refused;
 - whether the car is parked: a stand-in, `Car`, with its expiry; not known is not parked. To come from the Vehicle Observer;
 - **the search: an index of our own** (`impl/Search.cc`), the bundle's `search.sqlite`, made by `maps/search.py`: towns, streets,
   and things with a name or of a kind (`maps/kinds.json`: "Tankstelle", "benzinărie ploiești"). Words may be begun only,
@@ -91,7 +94,7 @@ Where the service needs an answer it takes the one of the page of choices' "what
 |---|---|
 | 1. map data and its licence | decided: OpenStreetMap on the unit (25 December 2026); the region is Europe, kilometres |
 | 2. the provider of routes and search | Valhalla for routes, an index of our own for the search, on the unit |
-| 3. the position | a stand-in fix as a test gives it; the exact position is not read yet |
+| 3. the position | the car's exact position, read by this process alone, kept no longer than guidance needs |
 | 4. what is drawn and what is said | neither: the state and the prompt are given to whoever asks, nobody asks yet |
 | 5. destinations and history | none kept: a route lives while it is guided, nothing is written |
 | 6. Nina's part | none: no tool of hers, no words for her model |
@@ -113,9 +116,13 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `apps/NavigationPlugin/impl/` | the process, its router, its stand-ins |
 | `tests/service/navigation_test.cc` | of the stand-ins: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03 |
 | `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-09, on an invented town (`town.py`, `town/`) |
+| `tests/service/position_test.cc` | PO-01 to PO-06: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
 | `tests/service/look.cc` | names looked for in a bundle, for measuring |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
+
+**Its limit of memory under Theia's supervisor** must not be `mem_limit_bytes` at 1 GiB: that counts addresses, and
+Valhalla maps the whole file of tiles, which is larger. A limit of its memory group is the right one.
 
 ```sh
 scripts/bazel test --lockfile_mode=error //tests/service:all

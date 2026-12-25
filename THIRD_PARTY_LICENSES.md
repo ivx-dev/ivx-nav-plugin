@@ -61,6 +61,7 @@ SOFTWARE.
 | protozero, vtzero | BSD-2-Clause; protozero's `varint.hpp` in part Apache-2.0, from Folly | " |
 | the time zones (tz) | public domain | " |
 | SQLite 3.53.4 | public domain | the search; linked by the presenter, by `MODULE.bazel` |
-| Boost; protobuf; Abseil; zlib | BSL-1.0; BSD-3-Clause; Apache-2.0; Zlib | " |
+| Boost; zlib | BSL-1.0; Zlib | " |
+| gRPC with protobuf, Abseil, re2, c-ares, upb, OpenSSL; KUKSA's interface | Apache-2.0; BSD-3-Clause; Apache-2.0; BSD-3-Clause; MIT; BSD-3-Clause; Apache-2.0; Apache-2.0 | by ivx-hmi's `vehicle/link` |
 | **OpenStreetMap's data**, in the tiles, the routes and the names | ODbL 1.0, © OpenStreetMap contributors | whoever passes the maps on keeps the credit and the licence |
 | OpenMapTiles' schema | CC BY 4.0, © OpenMapTiles | the credit on every map |

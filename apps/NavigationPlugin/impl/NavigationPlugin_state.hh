@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Attach.h"
+#include "Broker.h"
 #include "impl/Router.hh"
 #include "impl/Search.hh"
 #include "impl/Worker.hh"
@@ -26,10 +27,14 @@ struct Waiting {  // a prompt that waits for the focus
 struct NavigationPluginState {
     std::string start;
     uint64_t revision = 1;
-    // The position, as its stand-in gave it.
+    // The position: the car's, or without a Databroker as its stand-in gave it.
+    std::unique_ptr<ivx::vehicle::Broker> car;
+    bool simulated = true;
     bool fixed = false;
     Point at;
+    int heading = -1, speed = -1;                      // degrees from north, km/h; -1: not known
     Clock::time_point fixUntil;
+    Clock::time_point checkAt = Clock::time_point::max();   // the next "check"
     // Search.
     uint32_t query = 0;
     std::string searched;
