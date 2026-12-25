@@ -42,3 +42,10 @@ qt_add_resources(NavigationView navigation_assets PREFIX /qt/qml/Navigation/View
 target_link_libraries(NavigationView PRIVATE navigationitems)
 target_link_options(NavigationView PRIVATE "-Wl,-rpath,$ORIGIN")
 install(TARGETS navigationitems LIBRARY DESTINATION ${CMAKE_INSTALL_DATADIR}/ivx/plugins/navigation/view/${CMAKE_SYSTEM_PROCESSOR})
+
+# IVI Core loads a module's Simple.qml and Full.qml by itself, as roots with its `model` (ivi-core/README.md): ours are Panel, Pane and Card.
+foreach(root Simple Full)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/qml/${root}.qml)
+        message(FATAL_ERROR "qml/${root}.qml: Core would take it for a root: another name")
+    endif()
+endforeach()

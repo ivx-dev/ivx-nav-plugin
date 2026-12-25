@@ -1,7 +1,7 @@
 import QtQuick
 
-// Navigation in a place of the shell: at the first step, a third of the screen, turn by turn, without a map (`Simple`); from there on the
-// map (`Full`). Two faces of one state: a drive goes on when the place is made wider or narrower. The map does not live
+// Navigation in a place of the shell: at the first step, a third of the screen, turn by turn, without a map (`Turns`); from there on the
+// map (`MapFace`; not Simple and Full, which Core would load by itself as roots). Two faces of one state: a drive goes on when the place is made wider or narrower. The map does not live
 // while it is not shown; how it was looked at is kept here.
 Item {
     id: panel
@@ -27,7 +27,7 @@ Item {
         id: full
         anchors.fill: parent
         active: !panel.simple
-        sourceComponent: Full {
+        sourceComponent: MapFace {
             state: panel.state; route: panel.route; style: panel.style; corner: panel.corner; kept: memory
             onAsked: (what, value) => panel.asked(what, value)
             onSearching: search.open()
@@ -36,7 +36,7 @@ Item {
     Loader {
         anchors.fill: parent
         active: panel.simple
-        sourceComponent: Simple {
+        sourceComponent: Turns {
             state: panel.state; corner: panel.corner
             onAsked: (what, value) => panel.asked(what, value)
             onSearching: search.open()

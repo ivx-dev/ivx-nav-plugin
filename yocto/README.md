@@ -45,7 +45,7 @@ The owner's rulings of 25 December 2026: navigation is on in every image; Romani
 | `/usr/lib/theia/tree.d/ivx-navigation.json` | the supervisor starts it; its limit is 512 MB of its memory group |
 | `/usr/lib/tmpfiles.d/ivx-plugin-navigation.conf` | its own folders: `/var/lib/ivx-plugin-state/navigation`, for the kept destinations, and `/run/ivx-plugins/navigation`, for going on after a crash |
 | `/etc/ivx/vehicle/ivx-navigation.scope` | five signals to read; the image makes `ivx-navigation.token` of it. The token is a secret |
-| `data-maps.mount` | the disk `ivx-maps` on `/data/maps`, read only; without such a disk it does nothing |
+| `data-maps.mount`, `90-ivx-maps.rules` | the disk `ivx-maps` on `/data/maps`, read only; wanted by the disk itself, so that without one nothing waits |
 
 `mem_limit_bytes` in the tree file is 16 GiB on purpose: it counts addresses, and Valhalla maps its whole file of tiles. With ivx-hmi's
 usual 1 GiB the process may be ended at a route. The bound that counts is the memory group's.

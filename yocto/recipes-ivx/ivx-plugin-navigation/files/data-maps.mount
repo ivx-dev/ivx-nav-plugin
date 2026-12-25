@@ -1,13 +1,10 @@
-# The maps are not in the image: a file system of their own, by its label (maps/disk.sh).
+# The maps are not in the image: a file system of their own, by its label (maps/disk.sh). Nobody waits for it: it is wanted by the disk
+# itself, when there is one (90-ivx-maps.rules). A unit wanted by a target would hold the start for 90 s where there is none.
 [Unit]
 Description=The navigation's maps
-ConditionPathExists=/dev/disk/by-label/ivx-maps
 Before=theia-supervisor.service
 
 [Mount]
 What=/dev/disk/by-label/ivx-maps
 Where=/data/maps
 Options=ro,noexec,nosuid,nodev,noatime
-
-[Install]
-WantedBy=multi-user.target

@@ -49,11 +49,16 @@ QtObject {
     property Timer againPlaces: Timer { interval: 1000; onTriggered: service.fetchPlaces() }
 
     // Of what is typed only the newest is asked for, one at a time.
+    // The presenter back from a crash knows of no search: the last one is asked anew.
+    property string last: ""
+    readonly property bool there: model.available === true
+    onThereChanged: { asking = false; next = null; if (there && last) ask("search", last) }
     property bool asking: false
     property var next: null
     function ask(what, value) {
         if (what !== "search") return void model.call(what, what === "preview" ? { place: value } : what === "start" ? { number: value }
                                                               : what === "keep" ? { saved: value } : what === "forget" ? (value ? { place: value } : { history: true }) : {})
+        last = value || ""
         if (!value) return
         if (asking) { next = value; return }
         asking = model.call("search", { words: value }, () => {

@@ -1,0 +1,2 @@
+# A disk with the navigation's maps: mounted when it is seen.
+ACTION!="remove", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="ivx-maps", TAG+="systemd", ENV{SYSTEMD_WANTS}+="data-maps.mount"

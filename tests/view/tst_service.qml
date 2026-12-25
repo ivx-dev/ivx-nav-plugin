@@ -116,6 +116,18 @@ TestCase {
         pane.place.search.close()
         verify(findChild(pane, "close").visible)
     }
+    function test_search_asked_anew_after_the_presenter_was_away() {
+        const pane = made(panes, { phase: "browsing", fix: "valid" }), calls = pane.model.calls
+        pane.place.search.open(); pane.place.search.type("bran")
+        compare(calls[calls.length - 1][1].words, "bran")
+        const before = calls.length
+        pane.model.available = false                                      // it never answered
+        pane.model.available = true
+        compare(calls.length, before + 1); compare(calls[before][0], "search"); compare(calls[before][1].words, "bran")
+        pane.place.search.type("")
+        pane.model.available = false; pane.model.available = true
+        verify(calls.slice(before + 1).every(c => c[0] !== "search"))     // emptied, there is nothing to ask
+    }
     function test_another_destination_while_guided() {
         const pane = made(panes, guiding), calls = pane.model.calls
         pane.place.search.open()

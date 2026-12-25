@@ -2,7 +2,7 @@ module Navigation.View
 singleton Theme 1.0 Theme.qml
 Arrival 1.0 Arrival.qml
 Card 1.0 Card.qml
-Full 1.0 Full.qml
+MapFace 1.0 MapFace.qml
 Keyboard 1.0 Keyboard.qml
 Label 1.0 Label.qml
 Line 1.0 Line.qml
@@ -16,5 +16,5 @@ Search 1.0 Search.qml
 SearchPill 1.0 SearchPill.qml
 Service 1.0 Service.qml
 Signs 1.0 Signs.qml
-Simple 1.0 Simple.qml
+Turns 1.0 Turns.qml
 Tile 1.0 Tile.qml
