@@ -36,6 +36,8 @@ routing() {
   valhalla_build_extract -c valhalla.json -O
   [ "$name" != andorra ] || "$TOOLS/venv312/bin/python" "$here/routes.py" valhalla.json "$out/routes"
 }
+# Which data it is, for the presenter's data_version
+printf '%s %s\n' "$name" "$(date -u -r "$pbf" +%Y-%m-%d)" > "$out/version"
 for step in tiles look routing; do ( $step ) > "$out/$step.log" 2>&1 & eval "$step=\$!"; done
 bad=0; for step in tiles look routing; do eval "wait \$$step" || { echo "$step failed: $out/$step.log" >&2; bad=1; }; done
 du -shL "$out/tiles.pmtiles" "$out/valhalla/valhalla_tiles.tar" "$out/share"

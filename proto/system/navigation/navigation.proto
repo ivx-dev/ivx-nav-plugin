@@ -27,6 +27,22 @@ enum NavTurn {
     NavTurn_NAV_RIGHT = 2;
     NavTurn_NAV_STRAIGHT = 3;
     NavTurn_NAV_ARRIVE = 4;
+    NavTurn_NAV_SLIGHT_RIGHT = 5;
+    NavTurn_NAV_SLIGHT_LEFT = 6;
+    NavTurn_NAV_SHARP_RIGHT = 7;
+    NavTurn_NAV_SHARP_LEFT = 8;
+    NavTurn_NAV_UTURN = 9;
+    NavTurn_NAV_EXIT_RIGHT = 10;
+    NavTurn_NAV_EXIT_LEFT = 11;
+    NavTurn_NAV_MERGE = 12;
+    NavTurn_NAV_ROUNDABOUT = 13;
+    NavTurn_NAV_FERRY = 14;
+}
+
+enum NavProblem {
+    NavProblem_NAV_NO_PROBLEM = 0;
+    NavProblem_NAV_NO_ROUTE = 1;
+    NavProblem_NAV_NO_ROUTING = 2;
 }
 
 message NavFix {
@@ -42,6 +58,7 @@ message NavPlace {
     string name = 2;
     double latitude = 3;
     double longitude = 4;
+    string where = 5;
 }
 
 message NavManoeuvre {
@@ -70,15 +87,38 @@ message NavigationState {
     repeated NavPlace results = 9;
     uint32 preview = 10;
     string destination = 11;
-    uint32 distance_m = 12;
-    uint32 duration_s = 13;
-    string data_version = 14;
-    uint32 route_revision = 15;
-    uint32 travelled_m = 16;
-    uint32 remaining_m = 17;
-    NavManoeuvre next = 18;
-    bool remote = 19;
-    NavManoeuvre remote_cue = 20;
+    string destination_name = 12;
+    uint32 distance_m = 13;
+    uint32 duration_s = 14;
+    string data_version = 15;
+    uint32 route_revision = 16;
+    uint32 travelled_m = 17;
+    uint32 remaining_m = 18;
+    NavManoeuvre next = 19;
+    bool remote = 20;
+    NavManoeuvre remote_cue = 21;
+    bool planning = 22;
+    NavProblem problem = 23;
+    uint32 remaining_s = 24;
+    NavManoeuvre after = 25;
+    bool parked = 26;
+}
+
+message NavCar {
+    bool parked = 1;
+    uint32 lasts_ms = 2;
+}
+
+message NavRouteAsk {
+    uint32 number = 1;
+    uint32 from = 2;
+}
+
+message NavRoutePart {
+    system_ivx_plugin.PluginReason reason = 1;
+    uint32 points = 2;
+    uint32 count = 3;
+    string shape = 4;
 }
 
 message NavigationNow {

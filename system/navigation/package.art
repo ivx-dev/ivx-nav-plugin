@@ -1,8 +1,7 @@
 // Navigation (IVX-INF 4.1): position, search, routing and guidance, the service alone. Browsing, a preview and guiding
-// are apart: a preview never starts guidance. Offline: its search and router are stand-ins in this process (a few
-// invented places, a route of two straight legs), and its position is the one a stand-in sets; it opens no network.
-// No map, no voice, not in an image: those wait for the owner's choices (ivx s-fd30baf8 steps/navigation-page.md).
-// After a change: plugins/generate plugins/navigation (README.md).
+// are apart: a preview never starts guidance. Offline: routes are Valhalla's, of the maps on the unit; its search is a
+// stand-in in this process (a few invented places), and its position is the one a stand-in sets; it opens no network.
+// Not in an image. After a change: scripts/generate.
 package system.navigation
 
 import system.ivx_plugin.*
@@ -26,6 +25,21 @@ enum NavTurn {
     NAV_RIGHT = 2
     NAV_STRAIGHT = 3
     NAV_ARRIVE = 4
+    NAV_SLIGHT_RIGHT = 5
+    NAV_SLIGHT_LEFT = 6
+    NAV_SHARP_RIGHT = 7
+    NAV_SHARP_LEFT = 8
+    NAV_UTURN = 9
+    NAV_EXIT_RIGHT = 10
+    NAV_EXIT_LEFT = 11
+    NAV_MERGE = 12
+    NAV_ROUNDABOUT = 13
+    NAV_FERRY = 14
+}
+enum NavProblem {               // why the route that was asked for last is not there
+    NAV_NO_PROBLEM = 0
+    NAV_NO_ROUTE = 1            // no way by road from here to there
+    NAV_NO_ROUTING = 2          // no maps on the unit, or they cannot be read
 }
 
 message NavFix {                            // of the position's provider: here its stand-in
@@ -40,10 +54,11 @@ message NavPlace {
     string name [max_size:48]
     double latitude
     double longitude
+    string where [max_size:48]              // the town, the region
 }
 message NavManoeuvre {
     NavTurn turn
-    string road [max_size:48]               // of what comes after it
+    string road [max_size:48]               // of what comes after it; at a roundabout its exit first: "Exit 2 · CG-2"
     uint32 at_m                             // from the route's start
 }
 message NavPrompt {
@@ -65,15 +80,29 @@ message NavigationState {
     repeated NavPlace results [max_count:5]
     uint32 preview                          // a preview's or the route's number; 0: none
     string destination [max_size:32]
+    string destination_name [max_size:48]
     uint32 distance_m
     uint32 duration_s
-    string data_version [max_size:16]
+    string data_version [max_size:32]
     uint32 route_revision                   // of what is guided; one more at each new route and reroute
     uint32 travelled_m
     uint32 remaining_m
     NavManoeuvre next
     bool remote                             // a remote display is there, and its cue is valid
     NavManoeuvre remote_cue
+    bool planning                           // a route is being worked out; until then what was there stays
+    NavProblem problem                      // of the last one asked for
+    uint32 remaining_s
+    NavManoeuvre after                      // the manoeuvre after next
+    bool parked                             // known to be; false also when it is not known: nothing may ask for typing
+}
+message NavCar { bool parked  uint32 lasts_ms }                    // the car's state; after it, not known
+message NavRouteAsk { uint32 number  uint32 from }                 // `preview` of the state; the first point wanted
+message NavRoutePart {                      // the line on the map, read once for each number, a part after the other
+    PluginReason reason
+    uint32 points                           // of the whole line
+    uint32 count                            // in this part
+    string shape [max_size:4096]            // latitude and longitude, 6 digits, as Google's encoded polyline
 }
 message NavigationNow { }
 message NavSearch { string query [max_size:48] }
@@ -91,7 +120,9 @@ interface senderReceiver NavigationEvents  { data NavigationState navigation_sta
 interface clientServer   NavigationControl {
     operation Now(in request: NavigationNow) returns NavigationState            // reads
     operation PromptNext(in request: NavPromptNext) returns NavPromptAnswer     // reads, and a prompt given is given once
+    operation Route(in request: NavRouteAsk) returns NavRoutePart               // reads
     operation Fix(in request: NavFix) returns NavigationAnswer                  // the position's stand-in
+    operation Car(in request: NavCar) returns NavigationAnswer                  // the car's state's stand-in
     operation Search(in request: NavSearch) returns NavigationAnswer
     operation SearchDone(in request: NavSearchDone) returns NavigationAnswer    // the search's stand-in
     operation Preview(in request: NavPreviewAsk) returns NavigationAnswer
@@ -108,5 +139,9 @@ node atomic NavigationPlugin {
     ports {
         server control provides NavigationControl
         sender events  provides NavigationEvents
+    }
+    params {
+        maps: string = "/data/maps/current"     // the bundle on the unit (maps/build.sh)
+        stand_ins: bool = false                 // for tests: routes of two straight legs, along no road
     }
 }

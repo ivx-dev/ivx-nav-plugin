@@ -185,7 +185,11 @@ int main(int argc, char** argv) {
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavPromptNext, NavPromptAnswer>(
             navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavRouteAsk, NavRoutePart>(
+            navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavFix, NavigationAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavCar, NavigationAnswer>(
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavSearch, NavigationAnswer>(
             navigation_plugin_cfg, navigation_plugin);

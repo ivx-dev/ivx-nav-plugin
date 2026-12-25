@@ -1,4 +1,9 @@
 {
   "package": "system.navigation",
-  "nodes": {}
+  "nodes": {
+    "navigation_plugin": {
+      "maps": "/data/maps/current",
+      "stand_ins": false
+    }
+  }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Attach.h"
+#include "impl/Router.hh"
 #include "lib/navigation_codecs.hh"
 
 #include <chrono>
@@ -14,17 +15,6 @@
 namespace system_navigation {
 
 using Clock = std::chrono::steady_clock;
-
-struct Point { double latitude = 0, longitude = 0; };
-
-// A route of the stand-in router: its points, and its manoeuvres by their distance from the start.
-struct Route {
-    uint32_t number = 0;
-    std::string destination;
-    std::vector<Point> points;
-    std::vector<system_navigation_NavManoeuvre> manoeuvres;
-    uint32_t metres = 0;
-};
 
 struct Waiting {  // a prompt that waits for the focus
     system_navigation_NavPrompt prompt;
@@ -46,10 +36,20 @@ struct NavigationPluginState {
     // A preview, and what is guided.
     uint32_t routes = 0;
     Route preview, route;
+    // The way that is being worked out, or was last and could not be. Without a planner: the tests' two straight legs.
+    std::unique_ptr<Planner> planner;
+    std::string version;
+    uint32_t ticket = 0;
+    bool planning = false, again = false;              // again: from here on, for what is guided
+    system_navigation_NavPlace asked{};
+    system_navigation_NavProblem problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
     bool guiding = false, arrived = false;
     uint32_t routeRevision = 0, travelled = 0;
     std::vector<Waiting> prompts;
     std::set<std::pair<uint32_t, uint32_t>> prompted;  // route revision, manoeuvre
+    // The car, as its stand-in told it.
+    bool parked = false;
+    Clock::time_point parkedUntil;
     // A remote display.
     bool remote = false;
     Clock::time_point remoteUntil;

@@ -1,0 +1,16 @@
+#!/bin/sh
+# After a change of system/navigation/*.art: Theia's generated files made anew (apps/*/lib, apps/*/main, proto, config).
+#   HMI=<checkout of ivx-hmi> THEIA_ROOT=<checkout of Theia> PATH=<its artheia>:$PATH scripts/generate
+# Both at the commits of MODULE.bazel. HMI is written to (plugins/navigation): give it one of your own. It fetches the
+# shared models from ivx's main, as ivx-hmi's plugins/generate does.
+set -eu
+cd "$(dirname "$0")/.."
+to=$HMI/plugins/navigation
+pin=$(grep -A2 'module_name = "ivx_hmi"' MODULE.bazel | sed -n 's/.*commit = "\(.*\)".*/\1/p')
+[ "$(git -C "$HMI" rev-parse HEAD)" = "$pin" ] || { echo "generate: HMI is not at $pin" >&2; exit 2; }
+cp -a system/navigation "$to/system/"
+cp -a apps proto config plugin.yaml "$to/"
+python3 "$HMI/plugins/generate" plugins/navigation
+for part in apps/NavigationPlugin/lib apps/NavigationPlugin/main proto config; do cp -a "$to/$part/." "$part/"; done
+# What is ivx-hmi's own by its path there is another repository's here.
+git diff --stat -- apps proto config

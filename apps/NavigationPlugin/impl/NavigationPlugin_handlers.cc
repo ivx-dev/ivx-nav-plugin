@@ -1,14 +1,16 @@
-// Navigation (IVX-INF 4.1, INF-T08, INF-T09): offline, of stand-ins. "On lost fix suspend advancing progress and suppress
+// Navigation (IVX-INF 4.1, INF-T08, INF-T09), offline. "On lost fix suspend advancing progress and suppress
 // invalid prompts. On reroute replace the route revision and invalidate older prompts." "A new query invalidates prior
 // results." "A preview never starts guidance." It opens no network: nothing here would send anything to anyone.
 #include "lib/NavigationPlugin.hh"
 
+#include "ParamsConfig.hh"
 #include "TimerService.hh"
 #include "lib/ivx_plugin_codecs.hh"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <fstream>
 #include <string_view>
 
 namespace system_navigation {
@@ -18,7 +20,12 @@ namespace rt = ::theia::runtime;
 using namespace system_ivx_plugin;
 using std::chrono::milliseconds;
 
-template <size_t N> void put(char (&to)[N], std::string_view from) { to[from.copy(to, N - 1)] = '\0'; }
+// Cut to its field, never through the middle of a letter.
+template <size_t N> void put(char (&to)[N], std::string_view from) {
+    size_t n = std::min(from.size(), N - 1);
+    if (n < from.size()) while (n && (static_cast<unsigned char>(from[n]) & 0xC0) == 0x80) --n;
+    to[from.copy(to, n)] = '\0';
+}
 
 // The stand-in search's world: invented places, none of them anyone's.
 struct Known { const char *id, *name; double latitude, longitude; };
@@ -31,58 +38,59 @@ constexpr uint32_t Ahead = 200;   // metres before a manoeuvre that its prompt i
 constexpr auto PromptLasts = std::chrono::seconds(10);
 constexpr double Speed = 13.9;    // m/s, for the duration: 50 km/h
 constexpr uint32_t Near = 20;     // metres from the end: there
+constexpr double OnTheWay = 40;   // metres beside it, and still on it
 
-// Metres on a plane about a's latitude: enough for a town.
-std::pair<double, double> metres(Point a, Point b) {
-    constexpr double M = 111320;
-    return {(b.longitude - a.longitude) * M * std::cos(a.latitude * M_PI / 180), (b.latitude - a.latitude) * M};
-}
-double length(Point a, Point b) { const auto [x, y] = metres(a, b); return std::hypot(x, y); }
-
-// Along the first road to the destination's longitude, then along the second to it.
-Route plan(uint32_t number, Point from, const system_navigation_NavPlace& to) {
+// The tests' way: along the first road to the destination's longitude, then along the second to it.
+Route legs(Point from, const system_navigation_NavPlace& to) {
     Route r;
-    r.number = number;
-    r.destination = to.id;
+    r.to = to;
     const Point end{to.latitude, to.longitude}, corner{from.latitude, to.longitude};
     r.points = {from};
-    uint32_t at = 0;
-    const double first = length(from, corner), second = length(corner, end);
-    if (first > 1 && second > 1) {
+    if (length(from, corner) > 1 && length(corner, end) > 1) r.points.push_back(corner);
+    r.points.push_back(end);
+    r.measure();
+    if (r.points.size() == 3) {
         const auto [x1, y1] = metres(from, corner);
         const auto [x2, y2] = metres(corner, end);
         system_navigation_NavManoeuvre turn{};
         turn.turn = x1 * y2 - y1 * x2 > 0 ? system_navigation_NavTurn_NavTurn_NAV_LEFT : system_navigation_NavTurn_NavTurn_NAV_RIGHT;
         put(turn.road, y2 > 0 ? "Northway" : "Southway");
-        turn.at_m = at = uint32_t(std::lround(first));
-        r.points.push_back(corner);
+        turn.at_m = uint32_t(std::lround(r.along[1]));
         r.manoeuvres.push_back(turn);
+        r.at_s.push_back(r.along[1] / Speed);
     }
-    r.points.push_back(end);
-    r.metres = at + uint32_t(std::lround(first > 1 && second > 1 ? second : length(from, end)));
     system_navigation_NavManoeuvre there{};
     there.turn = system_navigation_NavTurn_NavTurn_NAV_ARRIVE;
     put(there.road, to.name);
     there.at_m = r.metres;
     r.manoeuvres.push_back(there);
+    r.at_s.push_back(r.metres / Speed);
+    r.seconds = uint32_t(std::lround(r.metres / Speed));
     return r;
 }
 
-// How far along the route the point is: of the nearest point on its legs.
-uint32_t along(const Route& r, Point p) {
-    double best = 1e18, where = 0, before = 0;
-    for (size_t i = 0; i + 1 < r.points.size(); ++i) {
-        const auto [lx, ly] = metres(r.points[i], r.points[i + 1]);
-        const auto [px, py] = metres(r.points[i], p);
-        const double leg = std::hypot(lx, ly), t = leg > 0 ? std::clamp((px * lx + py * ly) / (leg * leg), 0.0, 1.0) : 0;
-        const double off = std::hypot(px - t * lx, py - t * ly);
-        if (off < best) best = off, where = before + t * leg;
-        before += leg;
-    }
+// How far along the route the point is: of the nearest point on its legs. Those about where it was come first: a road up
+// a mountain comes by the same place more than once.
+uint32_t along(const Route& r, Point p, double was) {
+    double best = 1e18, where = 0;
+    const auto look = [&](double from, double to) {
+        for (size_t i = size_t(std::upper_bound(r.along.begin(), r.along.end(), from) - r.along.begin()); i < r.points.size(); ++i) {
+            if (!i) continue;
+            if (r.along[i - 1] > to) return;
+            const auto [lx, ly] = metres(r.points[i - 1], r.points[i]);
+            const auto [px, py] = metres(r.points[i - 1], p);
+            const double leg = std::hypot(lx, ly), t = leg > 0 ? std::clamp((px * lx + py * ly) / (leg * leg), 0.0, 1.0) : 0;
+            const double off = std::hypot(px - t * lx, py - t * ly);
+            if (off < best) best = off, where = r.along[i - 1] + t * (r.along[i] - r.along[i - 1]);
+        }
+    };
+    look(was - 100, was + 500);
+    if (best > OnTheWay) look(-1, 1e18);
     return uint32_t(std::lround(where));
 }
 
 bool valid(const NavigationPluginState& s) { return s.fixed && Clock::now() < s.fixUntil; }
+bool parked(const NavigationPluginState& s) { return s.parked && Clock::now() < s.parkedUntil; }
 bool remote(const NavigationPluginState& s) { return s.remote && Clock::now() < s.remoteUntil; }
 const system_navigation_NavManoeuvre* next(const NavigationPluginState& s) {
     for (const auto& m : s.route.manoeuvres)
@@ -91,13 +99,28 @@ const system_navigation_NavManoeuvre* next(const NavigationPluginState& s) {
 }
 
 const char* said(NavTurn t) {
-    return t == system_navigation_NavTurn_NavTurn_NAV_LEFT ? "Turn left" : t == system_navigation_NavTurn_NavTurn_NAV_RIGHT ? "Turn right" : "Arrive";
+    switch (t) {
+        case system_navigation_NavTurn_NavTurn_NAV_LEFT: return "Turn left";
+        case system_navigation_NavTurn_NavTurn_NAV_RIGHT: return "Turn right";
+        case system_navigation_NavTurn_NavTurn_NAV_SLIGHT_LEFT: return "Keep left";
+        case system_navigation_NavTurn_NavTurn_NAV_SLIGHT_RIGHT: return "Keep right";
+        case system_navigation_NavTurn_NavTurn_NAV_SHARP_LEFT: return "Turn sharp left";
+        case system_navigation_NavTurn_NavTurn_NAV_SHARP_RIGHT: return "Turn sharp right";
+        case system_navigation_NavTurn_NavTurn_NAV_UTURN: return "Make a U-turn";
+        case system_navigation_NavTurn_NavTurn_NAV_EXIT_LEFT: return "Take the exit on the left";
+        case system_navigation_NavTurn_NavTurn_NAV_EXIT_RIGHT: return "Take the exit on the right";
+        case system_navigation_NavTurn_NavTurn_NAV_MERGE: return "Merge";
+        case system_navigation_NavTurn_NavTurn_NAV_ROUNDABOUT: return "Enter the roundabout";
+        case system_navigation_NavTurn_NavTurn_NAV_FERRY: return "Take the ferry";
+        case system_navigation_NavTurn_NavTurn_NAV_ARRIVE: return "Arrive";
+        default: return "Go straight on";
+    }
 }
 
 // Of a valid fix alone: the progress, and the prompt of what comes within reach. An expired fix moves nothing.
 void advance(NavigationPluginState& s) {
     if (!s.guiding || !valid(s)) return;
-    s.travelled = std::min(along(s.route, s.at), s.route.metres);
+    s.travelled = std::min(along(s.route, s.at, s.travelled), s.route.metres);
     if (s.route.metres - s.travelled <= Near) {
         s.arrived = true;
         s.guiding = false;
@@ -112,7 +135,7 @@ void advance(NavigationPluginState& s) {
         w.prompt.number = i;
         w.prompt.turn = m.turn;
         w.prompt.in_m = m.at_m - s.travelled;
-        put(w.prompt.words, std::string(said(m.turn)) + " in " + std::to_string((w.prompt.in_m + 5) / 10 * 10) + " metres, onto " + m.road);
+        put(w.prompt.words, std::string(said(m.turn)) + " in " + std::to_string((w.prompt.in_m + 5) / 10 * 10) + " metres" + (m.road[0] ? std::string(m.turn == system_navigation_NavTurn_NavTurn_NAV_ARRIVE ? ", at " : ", onto ") + m.road : ""));
         w.until = Clock::now() + PromptLasts;
         s.prompts.push_back(w);
     }
@@ -132,12 +155,27 @@ void prune(NavigationPluginState& s) {
     }), s.prompts.end());
 }
 
-void fill(NavigationState& m, const Route& r) {
+void fill(NavigationState& m, const Route& r, const std::string& version) {
     m.preview = r.number;
-    put(m.destination, r.destination);
+    put(m.destination, r.to.id);
+    put(m.destination_name, r.to.name);
     m.distance_m = r.metres;
-    m.duration_s = uint32_t(std::lround(r.metres / Speed));
-    put(m.data_version, "stand-in 1");
+    m.duration_s = r.seconds;
+    put(m.data_version, version);
+}
+
+// From where it is to the end: the seconds between two manoeuvres are spread over their metres.
+uint32_t remaining(const Route& r, uint32_t travelled) {
+    double metres = 0, seconds = 0;
+    for (size_t i = 0; i < r.manoeuvres.size(); ++i) {
+        const double at = r.manoeuvres[i].at_m;
+        if (at > travelled) {
+            const double part = at > metres ? (travelled - metres) / (at - metres) : 1;
+            return uint32_t(std::lround(std::max(0.0, r.seconds - seconds - part * (r.at_s[i] - seconds))));
+        }
+        metres = at, seconds = r.at_s[i];
+    }
+    return 0;
 }
 
 NavigationState whole(const NavigationPluginState& s) {
@@ -158,14 +196,20 @@ NavigationState whole(const NavigationPluginState& s) {
     for (const auto& p : s.results)
         if (m.results_count < std::size(m.results)) m.results[m.results_count++] = p;
     if (s.guiding || s.arrived) {
-        fill(m, s.route);
+        fill(m, s.route, s.version);
         m.route_revision = s.routeRevision;
         m.travelled_m = s.travelled;
         m.remaining_m = s.route.metres - s.travelled;
-    } else if (s.preview.number) fill(m, s.preview);
+        m.remaining_s = remaining(s.route, s.travelled);
+    } else if (s.preview.number) fill(m, s.preview, s.version);
+    else if (s.planning || s.problem) put(m.destination, s.asked.id), put(m.destination_name, s.asked.name);
+    m.planning = s.planning;
+    m.problem = s.problem;
+    m.parked = parked(s);
     if (const auto* n = s.guiding ? next(s) : nullptr) {
         m.has_next = true;
         m.next = *n;
+        if (n != &s.route.manoeuvres.back()) m.has_after = true, m.after = n[1];
         if (remote(s) && valid(s)) {  // VAL-IT33: no cue of a place it does not know it is at; back with the fix
             m.remote = true;
             m.has_remote_cue = true;
@@ -179,6 +223,7 @@ void arm(NavigationPlugin& node, const NavigationPluginState& s) {  // at the ne
     auto when = Clock::time_point::max();
     if (valid(s)) when = std::min(when, s.fixUntil);
     if (remote(s)) when = std::min(when, s.remoteUntil);
+    if (parked(s)) when = std::min(when, s.parkedUntil);
     for (const auto& w : s.prompts) when = std::min(when, w.until);
     if (when == Clock::time_point::max()) return;
     const auto ms = std::chrono::duration_cast<milliseconds>(when - Clock::now()).count();
@@ -201,6 +246,40 @@ NavigationAnswer answer(PluginReason reason, NavigationPlugin& node, NavigationP
     return m;
 }
 
+// A way was found, or not. What was there stays until then, and also when there is none.
+void planned(NavigationPluginState& s, Planned p) {
+    s.planning = false;
+    s.problem = p.problem;
+    if (p.problem) return;
+    p.route.number = ++s.routes;
+    if (!s.again) {
+        s.preview = std::move(p.route);
+        return;
+    }
+    s.route = std::move(p.route);
+    ++s.routeRevision;
+    s.travelled = 0;
+    advance(s);
+}
+
+void plan(NavigationPluginState& s, const system_navigation_NavPlace& to, bool again) {
+    s.asked = to;
+    s.again = again;
+    s.planning = true;
+    s.problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
+    ++s.ticket;
+    if (s.planner) s.planner->ask(s.ticket, s.at, to);
+    else planned(s, {s.problem, legs(s.at, to)});
+}
+
+// Google's encoded polyline, 6 digits: https://developers.google.com/maps/documentation/utilities/polylinealgorithm
+void encode(std::string& to, double from, double at) {
+    int64_t v = std::llround(at * 1e6) - std::llround(from * 1e6);
+    uint64_t left = v < 0 ? ~(uint64_t(v) << 1) : uint64_t(v) << 1;
+    for (; left >= 0x20; left >>= 5) to += char((0x20 | (left & 0x1f)) + 63);
+    to += char(left + 63);
+}
+
 bool range(double v, double most) { return std::isfinite(v) && v >= -most && v <= most; }
 
 }  // namespace
@@ -208,12 +287,25 @@ bool range(double v, double most) { return std::isfinite(v) && v >= -most && v <
 void NavigationPlugin::init(NavigationPluginState& s) {
     s.start = ivx::plugin::newStart();
     pg_watch<NavigationState>([this] { rt::post_info(*this, "listeners"); });
+    const auto params = rt::get_config().node(kNodeName);
+    if (params.boolean("stand_ins", false)) s.version = "stand-in 1";
+    else {
+        const std::string maps = params.str("maps");
+        std::getline(std::ifstream(maps + "/version"), s.version);
+        s.planner = std::make_unique<Planner>(valhallaRouter(maps), [this] { rt::post_info(*this, "planned"); });
+    }
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "navigation", s.start, "0.1.0", ""});
 }
 
 void NavigationPlugin::handle_info(const char* info, NavigationPluginState& s) {
     const std::string_view what = info;
     if (what == "listeners") broadcast_events_navigation_state(whole(s));
+    if (what == "planned") {
+        auto done = s.planner->take();
+        if (!done || done->first != s.ticket || !s.planning) return;
+        planned(s, std::move(done->second));
+        tell(*this, s);
+    }
     if (what == "check") tell(*this, s);  // a fix, a remote cue or a prompt has expired
 }
 
@@ -240,6 +332,32 @@ NavigationAnswer NavigationPlugin::handle_call(const NavFix& m, NavigationPlugin
     s.at = {m.latitude, m.longitude};
     s.fixUntil = Clock::now() + milliseconds(m.lasts_ms);
     advance(s);
+    return answer(PLUGIN_OK, *this, s);
+}
+
+NavRoutePart NavigationPlugin::handle_call(const NavRouteAsk& m, NavigationPluginState& s) {
+    NavRoutePart part{};
+    const Route& r = m.number == s.route.number ? s.route : s.preview;
+    part.reason = !m.number || r.number != m.number ? PLUGIN_NO_SUCH : m.from >= r.points.size() ? PLUGIN_INVALID : PLUGIN_OK;
+    if (part.reason != PLUGIN_OK) return part;
+    part.points = uint32_t(r.points.size());
+    std::string shape;
+    Point last;
+    for (size_t i = m.from; i < r.points.size(); ++i) {
+        encode(shape, last.latitude, r.points[i].latitude);
+        encode(shape, last.longitude, r.points[i].longitude);
+        if (shape.size() >= sizeof part.shape) break;
+        put(part.shape, shape);
+        last = r.points[i];
+        ++part.count;
+    }
+    return part;
+}
+
+NavigationAnswer NavigationPlugin::handle_call(const NavCar& m, NavigationPluginState& s) {
+    if (!m.lasts_ms || m.lasts_ms > 60000) return answer(PLUGIN_INVALID, *this, s);
+    s.parked = m.parked;
+    s.parkedUntil = Clock::now() + milliseconds(m.lasts_ms);
     return answer(PLUGIN_OK, *this, s);
 }
 
@@ -275,8 +393,9 @@ NavigationAnswer NavigationPlugin::handle_call(const NavPreviewAsk& m, Navigatio
     const auto p = std::find_if(s.results.begin(), s.results.end(), [&](const auto& one) { return std::string_view(one.id) == m.place; });
     if (!s.found || p == s.results.end()) return answer(PLUGIN_NO_SUCH, *this, s);  // of the current search alone
     if (!valid(s)) return answer(PLUGIN_REFUSED, *this, s);  // no origin
-    s.preview = plan(++s.routes, s.at, *p);
+    s.preview = {};
     s.arrived = false;
+    plan(s, *p, false);
     return answer(PLUGIN_OK, *this, s);
 }
 
@@ -295,21 +414,15 @@ NavigationAnswer NavigationPlugin::handle_call(const NavStart& m, NavigationPlug
 NavigationAnswer NavigationPlugin::handle_call(const NavReroute&, NavigationPluginState& s) {
     if (!s.guiding) return answer(PLUGIN_NO_SUCH, *this, s);
     if (!valid(s)) return answer(PLUGIN_REFUSED, *this, s);
-    const auto to = std::find_if(std::begin(Places), std::end(Places), [&](const Known& k) { return s.route.destination == k.id; });
-    system_navigation_NavPlace p{};
-    put(p.id, to->id);
-    put(p.name, to->name);
-    p.latitude = to->latitude;
-    p.longitude = to->longitude;
-    s.route = plan(++s.routes, s.at, p);
-    ++s.routeRevision;
-    s.travelled = 0;
-    advance(s);
+    plan(s, system_navigation_NavPlace(s.route.to), true);
     return answer(PLUGIN_OK, *this, s);
 }
 
 NavigationAnswer NavigationPlugin::handle_call(const NavStop&, NavigationPluginState& s) {
-    s.guiding = s.arrived = false;
+    s.guiding = s.arrived = s.planning = false;
+    s.problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
+    ++s.ticket;
+    if (s.planner) s.planner->forget();
     s.preview = s.route = {};
     s.prompts.clear();
     return answer(PLUGIN_OK, *this, s);

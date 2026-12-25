@@ -38,3 +38,95 @@ git_override(
     commit = "12b7ff0b84695909acf85ad00c6a293bb349828c",
     remote = "https://github.com/perotheia/theia.git",
 )
+
+# Valhalla (routes, third_party/valhalla), the release that maps/build.sh makes its tiles with, and what it needs: the
+# commits of its own submodules, and the registry's Boost and protobuf.
+bazel_dep(name = "protobuf", version = "33.4")
+bazel_dep(name = "zlib", version = "1.3.1.bcr.5")
+bazel_dep(name = "boost.algorithm", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.container", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.format", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.geometry", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.heap", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.intrusive", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.lexical_cast", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.optional", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.property_tree", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.serialization", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.smart_ptr", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.tokenizer", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.variant", version = "1.90.0.bcr.1")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "valhalla",
+    build_file = "//third_party/valhalla:valhalla.BUILD",
+    sha256 = "2cc4e08e89eacd35e3ff694398c3d46ecdf9e2b29d218aff58df34d3ab859873",
+    strip_prefix = "valhalla-5c7f918e61306521d79cc4496d40c19c5305fa4b",
+    url = "https://github.com/valhalla/valhalla/archive/5c7f918e61306521d79cc4496d40c19c5305fa4b.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_date",
+    build_file = "//third_party/valhalla:headers.BUILD",
+    sha256 = "a1ace86bd5aa9db008ebb1c7bcecce152269ef241dc2432364b30056678ba92d",
+    strip_prefix = "date-b2e917ce6ca8dc11403772f6161b8f69f808c38b",
+    url = "https://github.com/HowardHinnant/date/archive/b2e917ce6ca8dc11403772f6161b8f69f808c38b.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_flatbush",
+    build_file = "//third_party/valhalla:headers.BUILD",
+    sha256 = "29905d58b979e32d1a85debb8b0b7e50db591a14c01fc74bf10f9a2579f80183",
+    strip_prefix = "flatbush-b7a28a07bb97f708c9a8780b3d7af3908429baa8",
+    url = "https://github.com/chusitoo/flatbush/archive/b7a28a07bb97f708c9a8780b3d7af3908429baa8.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_protozero",
+    build_file = "//third_party/valhalla:headers.BUILD",
+    sha256 = "841abeb25043b0e3c9e035f0816961406c7f76e3ab47228330133011c9d17aee",
+    strip_prefix = "protozero-f379578a3f7c8162aac0ac31c2696de09a5b5f93",
+    url = "https://github.com/mapbox/protozero/archive/f379578a3f7c8162aac0ac31c2696de09a5b5f93.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_rapidjson",
+    build_file = "//third_party/valhalla:headers.BUILD",
+    sha256 = "8862445fde95d39a5c194cf60bcac661f93713dba8f3f66af62c73c472d71b19",
+    strip_prefix = "rapidjson-083f359f5c36198accc2b9360ce1e32a333231d9",
+    url = "https://github.com/miloyip/rapidjson/archive/083f359f5c36198accc2b9360ce1e32a333231d9.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_statsd",
+    build_file = "//third_party/valhalla:headers.BUILD",
+    sha256 = "6322e37816256bd5bf02d8c11e6abeccee1cbc6f98b374ea4da22e75f0bb660b",
+    strip_prefix = "cpp-statsd-client-b60bc7bb930df664b4ab9573ad8bee80d29dc72d",
+    url = "https://github.com/vthiery/cpp-statsd-client/archive/b60bc7bb930df664b4ab9573ad8bee80d29dc72d.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_tz",
+    build_file = "//third_party/valhalla:tz.BUILD",
+    sha256 = "2fa687a968f2a68f92d22ac2e5226f70bd177738e1a27dd88cc7b1f29ab51511",
+    strip_prefix = "tz-a6cb1a1cebcc96269a02b25323c1a9424e3349a8",
+    url = "https://github.com/eggert/tz/archive/a6cb1a1cebcc96269a02b25323c1a9424e3349a8.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_unordered_dense",
+    build_file = "//third_party/valhalla:headers.BUILD",
+    sha256 = "16188ed4804a670f6b00637a53e135190668dddc12b10f5233e20b403b9df9e2",
+    strip_prefix = "unordered_dense-73f3cbb237e84d483afafc743f1f14ec53e12314",
+    url = "https://github.com/martinus/unordered_dense/archive/73f3cbb237e84d483afafc743f1f14ec53e12314.tar.gz",
+)
+
+http_archive(
+    name = "valhalla_vtzero",
+    build_file = "//third_party/valhalla:headers.BUILD",
+    sha256 = "ee3a8f57d5ac0086f76818a8f53636773ef873944306e0e48af8ff2f88d2d31d",
+    strip_prefix = "vtzero-d4e8e099a32c37dfb54c04539ce73851bbe35917",
+    url = "https://github.com/mapbox/vtzero/archive/d4e8e099a32c37dfb54c04539ce73851bbe35917.tar.gz",
+)

@@ -7,7 +7,9 @@ import "system/navigation/navigation.proto";
 service NavigationControl {
     rpc Now(NavigationNow) returns (NavigationState) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc PromptNext(NavPromptNext) returns (NavPromptAnswer) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Route(NavRouteAsk) returns (NavRoutePart) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc Fix(NavFix) returns (NavigationAnswer);
+    rpc Car(NavCar) returns (NavigationAnswer);
     rpc Search(NavSearch) returns (NavigationAnswer);
     rpc SearchDone(NavSearchDone) returns (NavigationAnswer);
     rpc Preview(NavPreviewAsk) returns (NavigationAnswer);

@@ -45,6 +45,14 @@ THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavPromptNext)
 #define THEIA_CODEC_system_navigation_NavPromptAnswer
 THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavPromptAnswer)
 #endif
+#ifndef THEIA_CODEC_system_navigation_NavRouteAsk
+#define THEIA_CODEC_system_navigation_NavRouteAsk
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavRouteAsk)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavRoutePart
+#define THEIA_CODEC_system_navigation_NavRoutePart
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavRoutePart)
+#endif
 #ifndef THEIA_CODEC_system_navigation_NavFix
 #define THEIA_CODEC_system_navigation_NavFix
 THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavFix)
@@ -52,6 +60,10 @@ THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavFix)
 #ifndef THEIA_CODEC_system_navigation_NavigationAnswer
 #define THEIA_CODEC_system_navigation_NavigationAnswer
 THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavigationAnswer)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavCar
+#define THEIA_CODEC_system_navigation_NavCar
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavCar)
 #endif
 #ifndef THEIA_CODEC_system_navigation_NavSearch
 #define THEIA_CODEC_system_navigation_NavSearch
@@ -106,4 +118,18 @@ inline constexpr NavTurn NAV_LEFT = system_navigation_NavTurn_NavTurn_NAV_LEFT;
 inline constexpr NavTurn NAV_RIGHT = system_navigation_NavTurn_NavTurn_NAV_RIGHT;
 inline constexpr NavTurn NAV_STRAIGHT = system_navigation_NavTurn_NavTurn_NAV_STRAIGHT;
 inline constexpr NavTurn NAV_ARRIVE = system_navigation_NavTurn_NavTurn_NAV_ARRIVE;
+inline constexpr NavTurn NAV_SLIGHT_RIGHT = system_navigation_NavTurn_NavTurn_NAV_SLIGHT_RIGHT;
+inline constexpr NavTurn NAV_SLIGHT_LEFT = system_navigation_NavTurn_NavTurn_NAV_SLIGHT_LEFT;
+inline constexpr NavTurn NAV_SHARP_RIGHT = system_navigation_NavTurn_NavTurn_NAV_SHARP_RIGHT;
+inline constexpr NavTurn NAV_SHARP_LEFT = system_navigation_NavTurn_NavTurn_NAV_SHARP_LEFT;
+inline constexpr NavTurn NAV_UTURN = system_navigation_NavTurn_NavTurn_NAV_UTURN;
+inline constexpr NavTurn NAV_EXIT_RIGHT = system_navigation_NavTurn_NavTurn_NAV_EXIT_RIGHT;
+inline constexpr NavTurn NAV_EXIT_LEFT = system_navigation_NavTurn_NavTurn_NAV_EXIT_LEFT;
+inline constexpr NavTurn NAV_MERGE = system_navigation_NavTurn_NavTurn_NAV_MERGE;
+inline constexpr NavTurn NAV_ROUNDABOUT = system_navigation_NavTurn_NavTurn_NAV_ROUNDABOUT;
+inline constexpr NavTurn NAV_FERRY = system_navigation_NavTurn_NavTurn_NAV_FERRY;
+using NavProblem = system_navigation_NavProblem;
+inline constexpr NavProblem NAV_NO_PROBLEM = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
+inline constexpr NavProblem NAV_NO_ROUTE = system_navigation_NavProblem_NavProblem_NAV_NO_ROUTE;
+inline constexpr NavProblem NAV_NO_ROUTING = system_navigation_NavProblem_NavProblem_NAV_NO_ROUTING;
 }  // namespace system_navigation

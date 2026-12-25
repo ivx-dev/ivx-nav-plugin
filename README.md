@@ -59,14 +59,19 @@ prompt is given; a reroute is a new route revision and every prompt of the old o
 side's focus and is checked again when it is asked for (`PromptNext`), given once; a remote display's cue expires on its own
 and local guidance does not need it.
 
-Everything the service uses is still a stand-in in its own process, offline, and it opens no network:
+The service is offline and opens no network:
 
-- the position: `Fix`, a point with its expiry (`lasts_ms`, at most a minute), as a test or a stand-in gives it. It
-  reads nothing of the Vehicle Observer;
-- the search: five invented places, found by their names; the answer comes with `SearchDone`, as a provider's would,
-  later, and is taken only for the current question;
-- the router: along the first road to the destination's longitude, then along the second ("Northway", "Southway") to
-  it, with a turn between; 50 km/h for the duration; data version "stand-in 1";
+- **the ways: Valhalla 3.9.3 in the process** (`impl/Valhalla.cc`), of the bundle's tiles (`maps` in `config/navigation.json`).
+  Built from its source by Bazel (`third_party/valhalla/`) without its HTTP client and its server. It works on a thread
+  of its own (`impl/Planner.cc`): the service goes on answering (`planning`), what is guided stays until the new way is
+  there, and of several asked for the last alone counts. Without maps it says `NAV_NO_ROUTING`; it never invents a way.
+  Its log is off, for it would have positions;
+- the line on the map: `Route`, in parts of 4 kB, read once for each `preview` number;
+- the position: a stand-in, `Fix`, a point with its expiry (`lasts_ms`, at most a minute). To be read from the Databroker
+  through ivx-hmi's `vehicle/link`, by this process alone;
+- whether the car is parked: a stand-in, `Car`, with its expiry; not known is not parked. To come from the Vehicle Observer;
+- the search: a stand-in, five invented places, found by their names; the answer comes with `SearchDone`, as a provider's
+  would, later, and is taken only for the current question;
 - the prompt: made 200 m before a manoeuvre, lasting 10 s.
 
 ## The owner's six choices: the defaults taken until he answers (his to change)
@@ -77,18 +82,18 @@ Where the service needs an answer it takes the one of the page of choices' "what
 | His choice | The default here |
 |---|---|
 | 1. map data and its licence | decided: OpenStreetMap on the unit (25 December 2026); the region is Europe, kilometres |
-| 2. the provider of routes and search | on the unit too: Valhalla for routes, the search still open; not built, the stand-ins answer |
-| 3. the position | a stand-in fix as a test gives it; the exact position (IVX-VEH's exception) is not read |
+| 2. the provider of routes and search | Valhalla for routes, on the unit; the search an own index, not built: a stand-in answers |
+| 3. the position | a stand-in fix as a test gives it; the exact position is not read yet |
 | 4. what is drawn and what is said | neither: the state and the prompt are given to whoever asks, nobody asks yet |
 | 5. destinations and history | none kept: a route lives while it is guided, nothing is written |
 | 6. Nina's part | none: no tool of hers, no words for her model |
 
 ## Coverage and limits (VAL-IT33: "record available route coverage and provider limitations")
 
-The test records them from the service's own answers (`RECORD VAL-IT33` in its output): five invented places,
+With Valhalla: the coverage is the bundle's, named in `data_version`; no traffic. Of the stand-ins (`stand_ins`, for
+tests alone) the test records them from the service's own answers (`RECORD VAL-IT33` in its output): five invented places,
 59.9050-59.9400 N, 10.7300-10.7700 E, data version "stand-in 1". Its limits: the places are invented and only those
-are found; a route is two straight legs, whatever the roads; the duration is at 50 km/h; no traffic; no map; offline
-only. A real provider replaces all of it, and its coverage is recorded the same way.
+are found; a route is two straight legs, whatever the roads; the duration is at 50 km/h; offline only.
 
 A lost fix: no progress, no prompt, and no remote cue (a cue of a place it does not know it is at); with the fix back,
 guidance goes on, and a prompt lost to the fix alone is made again while its manoeuvre is still ahead. A prompt that
@@ -96,10 +101,12 @@ waited for the focus past its time is gone for good (AUD-T20).
 
 | Written by hand | What |
 |---|---|
-| `system/navigation/package.art` | the model. After a change: ivx-hmi's `plugins/generate` on this folder (not tried from here yet) |
-| `apps/NavigationPlugin/impl/` | the process and its stand-ins |
-| `tests/service/` | its test: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03 |
+| `system/navigation/package.art` | the model. After a change: `scripts/generate`, with checkouts of ivx-hmi and Theia |
+| `apps/NavigationPlugin/impl/` | the process, its router, its stand-ins |
+| `tests/service/navigation_test.cc` | of the stand-ins: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03 |
+| `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-07, on an invented town (`town.py`, `town/`) |
+| `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
 
 ```sh
-scripts/bazel test --lockfile_mode=error //tests/service:navigation_test
+scripts/bazel test --lockfile_mode=error //tests/service:all
 ```
