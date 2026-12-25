@@ -1,9 +1,9 @@
 #!/bin/sh
 # Makes one region's maps from OpenStreetMap, after Headwaters' build/maps, without Docker:
 #   maps/build.sh [REGION] [WEST,SOUTH,EAST,NORTH]        # europe/andorra unless said
-# into $MAPS/<name>: tiles.pmtiles, share/ (styles, glyphs, signs), valhalla/ (routing), routes/ (drives for the host
-# application). The network is used here and never by the plugin. Needs $TOOLS: jre25/, dl/planetiler.jar (0.11.2), venv312/
-# with pyvalhalla 3.9.3, and ref/ with checkouts of TrailCurrentGodwit (c63285a) and TrailCurrentHeadwaters (8227954).
+# into $MAPS/<name>: tiles.pmtiles, share/ (styles, glyphs, signs), valhalla/ (routing), search.sqlite, routes/ (drives for the
+# host application). The network is used here and never by the plugin. Needs $TOOLS: jre25/, dl/planetiler.jar (0.11.2), venv312/
+# with pyvalhalla 3.9.3 and pyosmium, osmium/ (osmium-tool), and ref/ with checkouts of TrailCurrentGodwit (c63285a) and TrailCurrentHeadwaters (8227954).
 # The styles hold absolute paths: moving the folder means making them again.
 #
 # A large region: one step at a time, with its bounds. Here Germany and Romania, their extracts merged by osmium into
@@ -11,7 +11,7 @@
 #   STEPS=routing MEMORY=16G THREADS=8 KEEP=41 maps/build.sh germany-romania 5.8,43.5,29.8,55.2     # then look, then tiles
 # KEEP: a step is stopped when fewer G are free. LEAN=1: the loose routing tiles go once they are in the tar.
 set -eu
-STEPS=${STEPS:-tiles look routing}; MEMORY=${MEMORY:-8G}; THREADS=${THREADS:-4}; KEEP=${KEEP:-30}; LEAN=${LEAN:-}
+STEPS=${STEPS:-tiles look routing search}; MEMORY=${MEMORY:-8G}; THREADS=${THREADS:-4}; KEEP=${KEEP:-30}; LEAN=${LEAN:-}
 region=${1:-europe/andorra}; bounds=${2:-1.35,42.40,1.85,42.70}
 here=$(cd "$(dirname "$0")" && pwd)
 TOOLS=${TOOLS:-/bigdata/work/nav}; name=$(basename "$region"); out=${MAPS:-$TOOLS/maps}/$name
@@ -45,11 +45,12 @@ routing() {
   [ -z "$LEAN" ] || { [ "$(find tiles -name '*.gph' | wc -l)" = "$(tar tf valhalla_tiles.tar | grep -c '\.gph$')" ] && rm -r tiles; }
   [ "$name" != andorra ] || "$TOOLS/venv312/bin/python" "$here/routes.py" valhalla.json "$out/routes"
 }
+search() { PATH=$TOOLS/osmium/usr/bin:$PATH bounded "$TOOLS/venv312/bin/python" "$here/search.py" "$pbf" "$out/search.sqlite"; }
 # Which data it is, for the presenter's data_version
 printf '%s %s\n' "$name" "$(date -u -r "$pbf" +%Y-%m-%d)" > "$out/version"
 ( while sleep 5; do [ "$(free)" -ge "$KEEP" ] || { echo "stopped: less than $KEEP G free" >&2; systemctl --user stop "$slice"; }; done ) & guard=$!
 trap 'kill $guard 2>/dev/null || true' EXIT
 for step in $STEPS; do ( $step ) > "$out/$step.log" 2>&1 & eval "$step=\$!"; done
 bad=0; for step in $STEPS; do eval "wait \$$step" || { echo "$step failed: $out/$step.log" >&2; bad=1; }; done
-du -shL "$out/tiles.pmtiles" "$out/valhalla/valhalla_tiles.tar" "$out/share" 2>/dev/null || true
+du -shL "$out/tiles.pmtiles" "$out/valhalla/valhalla_tiles.tar" "$out/search.sqlite" "$out/share" 2>/dev/null || true
 exit $bad

@@ -2,6 +2,8 @@
 
 #include "Attach.h"
 #include "impl/Router.hh"
+#include "impl/Search.hh"
+#include "impl/Worker.hh"
 #include "lib/navigation_codecs.hh"
 
 #include <chrono>
@@ -33,11 +35,13 @@ struct NavigationPluginState {
     std::string searched;
     bool found = false;
     std::vector<system_navigation_NavPlace> results;
+    std::unique_ptr<Worker<Wanted, std::vector<system_navigation_NavPlace>>> searcher;      // none: the tests' five places
     // A preview, and what is guided.
     uint32_t routes = 0;
     Route preview, route;
     // The way that is being worked out, or was last and could not be. Without a planner: the tests' two straight legs.
-    std::unique_ptr<Planner> planner;
+    struct Trip { Point from; system_navigation_NavPlace to; };
+    std::unique_ptr<Worker<Trip, Planned>> planner;
     std::string version;
     uint32_t ticket = 0;
     bool planning = false, again = false;              // again: from here on, for what is guided

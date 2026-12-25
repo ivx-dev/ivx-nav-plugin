@@ -59,6 +59,15 @@ bazel_dep(name = "boost.variant", version = "1.90.0.bcr.1")
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
+# The search's; the registry's own is without FTS5.
+http_archive(
+    name = "sqlite",
+    build_file = "//third_party:sqlite.BUILD",
+    integrity = "sha256-HnHd+ThJxqbs9YuCfAaSBz0t1+5AGWFYBo97KfQi6H0=",
+    strip_prefix = "sqlite-amalgamation-3530400",
+    url = "https://sqlite.org/2026/sqlite-amalgamation-3530400.zip",
+)
+
 http_archive(
     name = "valhalla",
     build_file = "//third_party/valhalla:valhalla.BUILD",

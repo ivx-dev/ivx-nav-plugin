@@ -1,5 +1,5 @@
 """town.py: an invented town as Valhalla's tiles, for routing_test: streets where the service's stand-in places are.
-Run by hand with pyvalhalla 3.9.3 and osmium (maps/build.sh's), after a change here or of Valhalla's release; its result
+Run by hand with pyvalhalla 3.9.3, pyosmium and osmium-tool (maps/build.sh's), after a change here or of Valhalla's release; its result
 in town/ is kept in the repository.
 
     PATH=<venv>/lib/python3.12/site-packages/valhalla/bin:<venv>/bin:$PATH python tests/service/town.py
@@ -7,7 +7,7 @@ in town/ is kept in the repository.
 First Street goes east along 59.9110 N and Northway north along 10.7600 E, both fast; so does West Road along 10.7300 E,
 from north to south ONE WAY. All others are slow. Northway is closed between 59.9200 and 59.9210. The Harbour is a quarter
 of its own, large enough to be taken for one, and no road leads there."""
-import json, os, pathlib, subprocess, tempfile
+import json, pathlib, subprocess, sys, tempfile
 import osmium
 
 here = pathlib.Path(__file__).resolve().parent / "town"
@@ -37,6 +37,13 @@ QUAY = [[9001 + 10 * r + c for c in range(10)] for r in range(8)]
 ways += [(row, {"highway": "residential", "name": f"{i} Quay"}) for i, row in enumerate(QUAY)]
 ways += [([row[c] for row in QUAY], {"highway": "residential", "name": f"{c} Pier"}) for c in range(10)]
 
+THINGS = [(59.9205, 10.7450, {"place": "town", "name": "Probstadt", "name:ro": "Probești"}),
+          (59.9050, 10.7400, {"tourism": "attraction", "name": "The Harbour"}), (59.9110, 10.7520, {"railway": "station", "name": "Central Station"}),
+          (59.9300, 10.7600, {"shop": "bakery", "name": "Hill Bakery"}), (59.9200, 10.7300, {"amenity": "library", "name": "Old Library"}),
+          (59.9400, 10.7700, {"amenity": "school", "name": "North School"}), (59.9120, 10.7360, {"amenity": "fuel", "brand": "Nearfuel"}),
+          (59.9350, 10.7660, {"amenity": "fuel"}), (59.9250, 10.7480, {"tourism": "museum", "name": "Größtes Schloß"}),
+          (59.9260, 10.7480, {"amenity": "theatre", "name": "Teatrul Științei"}), (59.9270, 10.7480, {"railway": "station", "station": "subway", "name": "Underground"})]
+
 with tempfile.TemporaryDirectory() as tmp:
     pbf = pathlib.Path(tmp, "town.osm.pbf")
     with osmium.SimpleWriter(str(pbf)) as out:
@@ -48,6 +55,8 @@ with tempfile.TemporaryDirectory() as tmp:
         for r, row in enumerate(QUAY):
             for c, n in enumerate(row):
                 out.add_node(osmium.osm.mutable.Node(id=n, location=(10.7355 + 0.001 * c, 59.9035 + 0.0005 * r), version=1))
+        for i, (lat, lon, tags) in enumerate(THINGS):
+            out.add_node(osmium.osm.mutable.Node(id=9501 + i, location=(lon, lat), version=1, tags=tags))
         for i, (refs, tags) in enumerate(ways):
             out.add_way(osmium.osm.mutable.Way(id=i + 1, nodes=refs, tags=tags, version=1))
     tar, tiles = pathlib.Path(tmp, "valhalla_tiles.tar"), pathlib.Path(tmp, "tiles")
@@ -61,5 +70,6 @@ with tempfile.TemporaryDirectory() as tmp:
     settings = json.loads(config.read_text())
     settings["mjolnir"] = {k: v for k, v in settings["mjolnir"].items() if not isinstance(v, str)}    # no paths of this machine
     (here / "valhalla/valhalla.json").write_text(json.dumps(settings, indent=1) + "\n")
+    subprocess.run([sys.executable, here.parents[2] / "maps/search.py", pbf, here / "search.sqlite"], check=True, stdout=subprocess.DEVNULL)
     (here / "version").write_text("town 1\n")
 print(*(f"{f.relative_to(here)} {f.stat().st_size}" for f in here.rglob("*") if f.is_file()), sep="\n")

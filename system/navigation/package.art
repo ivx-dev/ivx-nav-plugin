@@ -1,6 +1,6 @@
 // Navigation (IVX-INF 4.1): position, search, routing and guidance, the service alone. Browsing, a preview and guiding
-// are apart: a preview never starts guidance. Offline: routes are Valhalla's, of the maps on the unit; its search is a
-// stand-in in this process (a few invented places), and its position is the one a stand-in sets; it opens no network.
+// are apart: a preview never starts guidance. Offline: routes are Valhalla's and names an index's, of the maps on the
+// unit; its position is the one a stand-in sets; it opens no network.
 // Not in an image. After a change: scripts/generate.
 package system.navigation
 
@@ -124,7 +124,7 @@ interface clientServer   NavigationControl {
     operation Fix(in request: NavFix) returns NavigationAnswer                  // the position's stand-in
     operation Car(in request: NavCar) returns NavigationAnswer                  // the car's state's stand-in
     operation Search(in request: NavSearch) returns NavigationAnswer
-    operation SearchDone(in request: NavSearchDone) returns NavigationAnswer    // the search's stand-in
+    operation SearchDone(in request: NavSearchDone) returns NavigationAnswer    // the search's stand-in's, in tests
     operation Preview(in request: NavPreviewAsk) returns NavigationAnswer
     operation Start(in request: NavStart) returns NavigationAnswer
     operation Reroute(in request: NavReroute) returns NavigationAnswer

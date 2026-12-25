@@ -26,6 +26,13 @@ cc_test(
 )
 
 cc_binary(
+    name = "look",
+    srcs = ["look.cc"],
+    copts = ["-std=c++17"],
+    deps = ["//apps/NavigationPlugin/impl:router"],
+)
+
+cc_binary(
     name = "way",
     srcs = ["way.cc"],
     copts = ["-std=c++17"],

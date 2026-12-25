@@ -17,6 +17,8 @@ cc_library(
     hdrs = [
         "NavigationPlugin_state.hh",
         "Router.hh",
+        "Search.hh",
+        "Worker.hh",
     ],
     # The lib #includes these as "impl/<Node>_state.hh", so the include
     # root is the FC out_dir (one above impl/).
@@ -29,12 +31,12 @@ cc_library(
     ],
 )
 
-# The ways: Valhalla, which wants C++20 of whoever includes it, so it is met in this one file.
+# The ways and the search. Valhalla wants C++20 of whoever includes it, so it is met in one file.
 cc_library(
     name = "router",
-    srcs = ["Planner.cc", "Valhalla.cc"],
+    srcs = ["Route.cc", "Search.cc", "Valhalla.cc"],
     copts = ["-std=c++20", "-O2", "-fPIC", "-Wall", "-Wextra", "-Wno-unused-parameter"],
-    deps = [":navigation_state", "@valhalla"],
+    deps = [":navigation_state", "@sqlite", "@valhalla"],
 )
 
 cc_library(

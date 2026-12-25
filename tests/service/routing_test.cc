@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -91,8 +92,26 @@ static NavigationState settled() {
     CHECK(!"a way is worked out in 5 s");
     return {};
 }
-static NavigationState to(const char* query, const char* place) {
-    CHECK(done(search(query)) == PLUGIN_OK && preview(place) == PLUGIN_OK);
+static NavigationState found(const char* query) {
+    const uint32_t number = search(query);
+    for (int i = 0; i < 500; ++i) {
+        const auto s = now();
+        CHECK(s.query == number);
+        if (s.found) return s;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    CHECK(!"a search is answered in 5 s");
+    return {};
+}
+static std::string names(const char* query) {
+    const auto s = found(query);
+    std::string out;
+    for (size_t i = 0; i < s.results_count; ++i) out += (i ? "; " : "") + std::string(s.results[i].name) + ", " + s.results[i].where;
+    return out;
+}
+static NavigationState to(const char* query) {  // the first that is found
+    const auto s = found(query);
+    CHECK(s.results_count && preview(s.results[0].id) == PLUGIN_OK);
     return settled();
 }
 static void run(const char* program, const std::string& maps, const std::string& log) {
@@ -120,16 +139,40 @@ int main(int, char** argv) {
     // ---- With no maps on the unit it says so, and invents no way.
     run(argv[1], "/nowhere", log);
     CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
-    auto s = to("bakery", "bakery");
+    CHECK(names("bakery") == "" && preview("p1") == PLUGIN_NO_SUCH);
+    end();
+    std::puts("PASS RT-01 no maps: nothing is found, and no place is invented");
+
+    // ---- The names there are, and no routing: it says so.
+    const std::string town = std::string(get_current_dir_name()) + "/" + argv[2], half = std::string(getenv("TEST_TMPDIR")) + "/half";
+    CHECK(mkdir(half.c_str(), 0700) == 0);
+    std::ofstream(half + "/search.sqlite", std::ios::binary) << std::ifstream(town + "/search.sqlite", std::ios::binary).rdbuf();
+    run(argv[1], half, log);
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
+    auto s = to("bakery");
     CHECK(s.problem == NAV_NO_ROUTING && s.phase == NAV_BROWSING && s.preview == 0 && std::string(s.destination_name) == "Hill Bakery");
     CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK && now().problem == NAV_NO_PROBLEM);
     end();
-    std::puts("PASS RT-01 no maps: 'no routing', and no way is invented");
+    std::puts("PASS RT-02 names and no routing: 'no routing', and no way is invented");
+
+    // ---- What is looked for.
+    run(argv[1], town, log);
+    CHECK(names("old lib") == "Old Library, Probstadt");                     // no position yet
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
+    CHECK(names("Probstadt").rfind("Probstadt, ", 0) == 0 && names("probesti").rfind("Probstadt, ", 0) == 0);   // before what is in it; its other name
+    CHECK(names("GROSSTES SCHLOSS") == "Größtes Schloß, Museum · Probstadt" && names("groesstes") == names("Größtes") && names("Größtes") == names("grosstes"));
+    CHECK(names("teatrul stiintei") == "Teatrul Științei, Probstadt" && names("Teatrul \u015etiin\u0163ei") == names("teatrul stiintei"));  // the letters of old keyboards
+    CHECK(names("lirbary").rfind("Old Library", 0) == 0 && names("norhtway").rfind("Northway", 0) == 0 && names("bakrey") == names("bakery"));
+    CHECK(names("Tankstelle") == "Nearfuel, Fuel station · Probstadt; Fuel station, Probstadt" && names("benzinera") == names("Tankstelle") && names("tankst") == names("Tankstelle"));
+    CHECK(names("tankstelle probstadt").rfind("Fuel station, Probstadt; ", 0) == 0 || names("tankstelle probstadt").rfind("Nearfuel", 0) == 0);
+    CHECK(names("train station").rfind("Central Station, Railway station", 0) == 0 && names("train station").find("Underground") == std::string::npos);
+    CHECK(names("9 lane probstadt") == "9 Lane, Probstadt" && names("xqzw") == "" && names("\" * ' ( OR") == "" && names("-") == "");
+    for (int i = 0; i < 20; ++i) search("station");
+    CHECK(names("harbour") == "The Harbour, Probstadt" && done(now().query) == PLUGIN_REFUSED);
+    std::puts("PASS RT-03 names: begun, without accents, in another language, with slips, by their kind; of many asked the last alone");
 
     // ---- A way along the town's roads.
-    run(argv[1], std::string(get_current_dir_name()) + "/" + argv[2], log);
-    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
-    s = to("bakery", "bakery");
+    s = to("bakery");
     CHECK(s.phase == NAV_PREVIEW && s.problem == NAV_NO_PROBLEM && s.route_revision == 0 && !s.has_next);
     CHECK(std::string(s.data_version) == "town 1" && std::string(s.destination_name) == "Hill Bakery");
     // Straight along the two it would be 3.8 km; Northway is closed on the way, so round by two lanes.
@@ -138,7 +181,7 @@ int main(int, char** argv) {
     s = now();
     CHECK(s.phase == NAV_GUIDING && s.route_revision == 1 && s.next.turn == NAV_LEFT && road(s.next) == "Northway" && s.next.at_m > 1650 && s.next.at_m < 1700);
     CHECK(s.has_after && s.after.turn == NAV_LEFT && road(s.after) == "9 Lane" && s.remaining_s == s.duration_s);
-    std::puts("PASS RT-02 a way along the roads there are, round the closed one; the manoeuvre next and the one after");
+    std::puts("PASS RT-04 a way along the roads there are, round the closed one; the manoeuvre next and the one after");
 
     // ---- Its line, in parts.
     std::vector<std::pair<double, double>> line;
@@ -169,7 +212,7 @@ int main(int, char** argv) {
     CHECK(ask<NavRoutePart>(no).reason == PLUGIN_NO_SUCH);
     no.number = s.preview, no.from = uint32_t(line.size());
     CHECK(ask<NavRoutePart>(no).reason == PLUGIN_INVALID);
-    std::puts("PASS RT-03 its line for the map, from here to there by the corner; of another number: no");
+    std::puts("PASS RT-05 its line for the map, from here to there by the corner; of another number: no");
 
     // ---- Driven: the turn's prompt, and past it the next one.
     CHECK(fix(59.9110, 10.7575, 30000) == PLUGIN_OK);
@@ -185,22 +228,24 @@ int main(int, char** argv) {
     s = settled();
     CHECK(s.phase == NAV_GUIDING && s.route_revision == 2 && s.travelled_m < 20 && s.problem == NAV_NO_PROBLEM);
     CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK && fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
-    s = to("library", "library");
+    s = to("library");
     CHECK(s.phase == NAV_PREVIEW && s.distance_m > 1600);     // 1 km against the one way
-    std::puts("PASS RT-04 driven, and a new way from beside it; never against a one-way road");
+    std::puts("PASS RT-06 driven, and a new way from beside it; never against a one-way road");
 
     // ---- No way there; and one asked for while another is worked out: the later one alone.
-    s = to("harbour", "harbour");
+    s = to("harbour");
     CHECK(s.problem == NAV_NO_ROUTE && s.phase == NAV_BROWSING && std::string(s.destination_name) == "The Harbour");
-    CHECK(done(search("a")) == PLUGIN_OK && now().results_count > 2);
-    for (int i = 0; i < 20; ++i) CHECK(preview("harbour") == PLUGIN_OK && preview("bakery") == PLUGIN_OK && preview("station") == PLUGIN_OK);
+    s = found("probstadt");
+    CHECK(s.results_count > 2);
+    const std::string one = s.results[2].id, other = s.results[1].id, last = s.results[0].id;
+    for (int i = 0; i < 20; ++i) CHECK(preview(one.c_str()) == PLUGIN_OK && preview(other.c_str()) == PLUGIN_OK && preview(last.c_str()) == PLUGIN_OK);
     s = settled();
-    CHECK(s.phase == NAV_PREVIEW && s.problem == NAV_NO_PROBLEM && std::string(s.destination) == "station");
-    CHECK(preview("bakery") == PLUGIN_OK && ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);
+    CHECK(s.phase == NAV_PREVIEW && s.problem == NAV_NO_PROBLEM && std::string(s.destination) == last);
+    CHECK(preview(other.c_str()) == PLUGIN_OK && ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
     s = now();
     CHECK(s.phase == NAV_BROWSING && !s.planning && s.preview == 0);
-    std::puts("PASS RT-05 no road there: 'no route'; of many asked for the last alone; stopped, none comes after");
+    std::puts("PASS RT-07 no road there: 'no route'; of many asked for the last alone; stopped, none comes after");
 
     // ---- The car's state, known for as long as it was told.
     NavCar car{};
@@ -208,14 +253,14 @@ int main(int, char** argv) {
     CHECK(!now().parked && ask<NavigationAnswer>(car).reason == PLUGIN_OK && now().parked);
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     CHECK(!now().parked);
-    std::puts("PASS RT-06 parked while it is known, and not when it is not known any more");
+    std::puts("PASS RT-08 parked while it is known, and not when it is not known any more");
 
     CHECK(networked(process) == 0);
     end();
     std::ifstream in(log);
     const std::string text{std::istreambuf_iterator<char>(in), {}};
-    for (const char* secret : {"59.9", "10.7", "Northway", "Bakery", "bakery", "Harbour"}) CHECK(text.find(secret) == std::string::npos);
-    std::printf("PASS RT-07 no network socket, and no position, road or place in its %zu bytes of log\n", text.size());
+    for (const char* secret : {"59.9", "10.7", "Northway", "Bakery", "bakery", "Harbour", "stelle", "Probstadt"}) CHECK(text.find(secret) == std::string::npos);
+    std::printf("PASS RT-09 no network socket, and no position, road or place in its %zu bytes of log\n", text.size());
     std::fflush(stdout);
     return 0;
 }

@@ -70,8 +70,11 @@ The service is offline and opens no network:
 - the position: a stand-in, `Fix`, a point with its expiry (`lasts_ms`, at most a minute). To be read from the Databroker
   through ivx-hmi's `vehicle/link`, by this process alone;
 - whether the car is parked: a stand-in, `Car`, with its expiry; not known is not parked. To come from the Vehicle Observer;
-- the search: a stand-in, five invented places, found by their names; the answer comes with `SearchDone`, as a provider's
-  would, later, and is taken only for the current question;
+- **the search: an index of our own** (`impl/Search.cc`), the bundle's `search.sqlite`, made by `maps/search.py`: towns, streets,
+  and things with a name or of a kind (`maps/kinds.json`: "Tankstelle", "benzinărie ploiești"). Words may be begun only,
+  without accents, in another language that OpenStreetMap has, or with a slip or two; the nearer and the larger come first.
+  No house numbers; hospitals and the like that are drawn as relations are missing. What is looked for is kept nowhere;
+- for tests alone (`stand_ins`): five invented places, whose answer comes with `SearchDone`;
 - the prompt: made 200 m before a manoeuvre, lasting 10 s.
 
 **Everything is on the unit for Germany and Romania, the map's picture too** (the owner, 25 December 2026: Germany and
@@ -87,7 +90,7 @@ Where the service needs an answer it takes the one of the page of choices' "what
 | His choice | The default here |
 |---|---|
 | 1. map data and its licence | decided: OpenStreetMap on the unit (25 December 2026); the region is Europe, kilometres |
-| 2. the provider of routes and search | Valhalla for routes, on the unit; the search an own index, not built: a stand-in answers |
+| 2. the provider of routes and search | Valhalla for routes, an index of our own for the search, on the unit |
 | 3. the position | a stand-in fix as a test gives it; the exact position is not read yet |
 | 4. what is drawn and what is said | neither: the state and the prompt are given to whoever asks, nobody asks yet |
 | 5. destinations and history | none kept: a route lives while it is guided, nothing is written |
@@ -109,8 +112,9 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `system/navigation/package.art` | the model. After a change: `scripts/generate`, with checkouts of ivx-hmi and Theia |
 | `apps/NavigationPlugin/impl/` | the process, its router, its stand-ins |
 | `tests/service/navigation_test.cc` | of the stand-ins: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03 |
-| `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-07, on an invented town (`town.py`, `town/`) |
+| `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-09, on an invented town (`town.py`, `town/`) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
+| `tests/service/look.cc` | names looked for in a bundle, for measuring |
 
 ```sh
 scripts/bazel test --lockfile_mode=error //tests/service:all

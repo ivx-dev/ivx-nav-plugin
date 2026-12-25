@@ -268,7 +268,7 @@ void plan(NavigationPluginState& s, const system_navigation_NavPlace& to, bool a
     s.planning = true;
     s.problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
     ++s.ticket;
-    if (s.planner) s.planner->ask(s.ticket, s.at, to);
+    if (s.planner) s.planner->ask(s.ticket, {s.at, to});
     else planned(s, {s.problem, legs(s.at, to)});
 }
 
@@ -292,7 +292,13 @@ void NavigationPlugin::init(NavigationPluginState& s) {
     else {
         const std::string maps = params.str("maps");
         std::getline(std::ifstream(maps + "/version"), s.version);
-        s.planner = std::make_unique<Planner>(valhallaRouter(maps), [this] { rt::post_info(*this, "planned"); });
+        using Found = std::vector<system_navigation_NavPlace>;
+        s.planner = std::make_unique<Worker<NavigationPluginState::Trip, Planned>>(
+            [router = std::shared_ptr(valhallaRouter(maps))](const auto& trip, const auto& given_up) { return router->plan(trip.from, trip.to, given_up); },
+            [this] { rt::post_info(*this, "planned"); });
+        s.searcher = std::make_unique<Worker<Wanted, Found>>(
+            [search = std::shared_ptr(bundleSearch(maps))](const auto& wanted, const auto& given_up) { return search->find(wanted, given_up); },
+            [this] { rt::post_info(*this, "searched"); });
     }
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "navigation", s.start, "0.1.0", ""});
 }
@@ -304,6 +310,13 @@ void NavigationPlugin::handle_info(const char* info, NavigationPluginState& s) {
         auto done = s.planner->take();
         if (!done || done->first != s.ticket || !s.planning) return;
         planned(s, std::move(done->second));
+        tell(*this, s);
+    }
+    if (what == "searched") {
+        auto done = s.searcher->take();
+        if (!done || done->first != s.query || s.found) return;
+        s.results = std::move(done->second);
+        s.found = true;
         tell(*this, s);
     }
     if (what == "check") tell(*this, s);  // a fix, a remote cue or a prompt has expired
@@ -367,11 +380,12 @@ NavigationAnswer NavigationPlugin::handle_call(const NavSearch& m, NavigationPlu
     s.searched = m.query;
     s.found = false;
     s.results.clear();
+    if (s.searcher) s.searcher->ask(s.query, {s.searched, valid(s) ? std::optional(s.at) : std::nullopt});
     return answer(PLUGIN_OK, *this, s);
 }
 
 NavigationAnswer NavigationPlugin::handle_call(const NavSearchDone& m, NavigationPluginState& s) {
-    if (m.query != s.query || s.found) return answer(PLUGIN_REFUSED, *this, s);  // late, of a question overtaken
+    if (s.searcher || m.query != s.query || s.found) return answer(PLUGIN_REFUSED, *this, s);  // late, of a question overtaken
     std::string asked = s.searched;
     for (auto& c : asked) c = char(std::tolower(static_cast<unsigned char>(c)));
     for (const auto& k : Places) {

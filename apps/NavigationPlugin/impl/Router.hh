@@ -1,17 +1,13 @@
-// Where the ways come from: `Router`, and `Planner`, which asks one on a thread of its own so that the node goes on
-// answering. Nothing of a way or of a position is written to any log.
+// Where the ways come from. Nothing of a way or of a position is written to any log.
 #pragma once
 
 #include "system/navigation/navigation.pb.h"
 
-#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <mutex>
-#include <optional>
 #include <string>
-#include <thread>
+#include <utility>
 #include <vector>
 
 namespace system_navigation {
@@ -42,29 +38,5 @@ struct Router {
 };
 // Valhalla on the bundle's tiles (MAPS/valhalla/). Opens nothing before the first way.
 std::unique_ptr<Router> valhallaRouter(const std::string& maps);
-
-class Planner {
-public:
-    // `ready` is called on the planner's thread: the answer waits in take().
-    Planner(std::unique_ptr<Router> router, std::function<void()> ready);
-    ~Planner();
-    void ask(uint32_t ticket, Point from, const system_navigation_NavPlace& to);     // what was asked before is given up
-    void forget();
-    std::optional<std::pair<uint32_t, Planned>> take();
-
-private:
-    struct Asked { uint32_t ticket; Point from; system_navigation_NavPlace to; };
-    void run();
-    bool givenUp(uint32_t ticket);
-    std::unique_ptr<Router> m_router;
-    std::function<void()> m_ready;
-    std::mutex m_mutex;
-    std::condition_variable m_wake;
-    std::optional<Asked> m_asked;
-    std::optional<std::pair<uint32_t, Planned>> m_done;
-    uint32_t m_wanted = 0;                                           // the ticket whose answer is wanted; 0: none
-    bool m_stop = false;
-    std::thread m_thread;
-};
 
 }  // namespace system_navigation

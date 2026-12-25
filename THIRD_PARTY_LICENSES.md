@@ -55,11 +55,12 @@ SOFTWARE.
 | Qt 6.12 | LGPL-3.0 | linked dynamically |
 | The map style: OpenMapTiles', changed by TrailCurrent Headwaters (`8227954`) and Godwit's `godwit-style.py` | BSD-3-Clause, MIT | `maps/build.sh` makes it |
 | Noto Sans glyphs; Maki signs | OFL-1.1; CC0-1.0 | copied by `maps/build.sh` from Headwaters |
-| Planetiler 0.11.2; Valhalla 3.9.3 | Apache-2.0; MIT | tools of `maps/build.sh` |
+| Planetiler 0.11.2; Valhalla 3.9.3; osmium-tool; pyosmium | Apache-2.0; MIT; GPL-3.0; BSD-2-Clause | tools of `maps/build.sh` |
 | Valhalla 3.9.3, the library | MIT | linked by the presenter; its source by `MODULE.bazel`, as all below |
 | with it: date, flatbush, rapidjson, cpp-statsd-client, unordered_dense | MIT | " |
 | protozero, vtzero | BSD-2-Clause; protozero's `varint.hpp` in part Apache-2.0, from Folly | " |
 | the time zones (tz) | public domain | " |
+| SQLite 3.53.4 | public domain | the search; linked by the presenter, by `MODULE.bazel` |
 | Boost; protobuf; Abseil; zlib | BSL-1.0; BSD-3-Clause; Apache-2.0; Zlib | " |
-| **OpenStreetMap's data**, in the tiles and the routes | ODbL 1.0, © OpenStreetMap contributors | whoever passes the maps on keeps the credit and the licence |
+| **OpenStreetMap's data**, in the tiles, the routes and the names | ODbL 1.0, © OpenStreetMap contributors | whoever passes the maps on keeps the credit and the licence |
 | OpenMapTiles' schema | CC BY 4.0, © OpenMapTiles | the credit on every map |
