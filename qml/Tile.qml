@@ -13,7 +13,7 @@ Item {
         visible: Theme.shadows
         anchors.fill: parent
         anchors.margins: -56
-        source: root.large ? "../assets/shadow-lg.png" : "../assets/shadow.png"
+        source: root.large ? "assets/shadow-lg.png" : "assets/shadow.png"
         border { left: 80; right: 80; top: 80; bottom: 80 }
     }
     Rectangle {

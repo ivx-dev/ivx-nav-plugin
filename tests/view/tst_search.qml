@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import NavigationView
+import Navigation.View
 
 // A destination found, looked at and driven to, with a finger; the stand-in presenter answers.
 TestCase {
@@ -11,7 +11,7 @@ TestCase {
     visible: true
     property var drive: bench.drive()
     property var said: []
-    Pane { id: pane; width: 910; height: 400; state: test.drive.state; route: test.drive.route; style: ""; onAsked: (what, value) => { test.said.push(what); test.drive.ask(what, value) } }
+    Place { corner: Qt.size(100, 60); id: pane; width: 910; height: 400; state: test.drive.state; route: test.drive.route; style: ""; onAsked: (what, value) => { test.said.push(what); test.drive.ask(what, value) } }
     function find(name) { return findChild(pane, name) }
     function init() { drive.running = false; drive.ask("search", ""); drive.ask("stop", null); pane.search.opened = false; said = [] }
 

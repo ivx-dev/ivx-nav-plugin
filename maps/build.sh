@@ -1,10 +1,10 @@
 #!/bin/sh
 # Makes one region's maps from OpenStreetMap, after Headwaters' build/maps, without Docker:
-#   maps/build.sh [REGION] [WEST,SOUTH,EAST,NORTH]        # europe/andorra unless said
+#   maps/build.sh [REGION] [WEST,SOUTH,EAST,NORTH]        # europe/romania unless said
 # into $MAPS/<name>: tiles.pmtiles, share/ (styles, glyphs, signs), valhalla/ (routing), search.sqlite, routes/ (drives for the
 # host application). The network is used here and never by the plugin. Needs $TOOLS: jre25/, dl/planetiler.jar (0.11.2), venv312/
 # with pyvalhalla 3.9.3 and pyosmium, osmium/ (osmium-tool), and ref/ with checkouts of TrailCurrentGodwit (c63285a) and TrailCurrentHeadwaters (8227954).
-# The styles hold absolute paths: moving the folder means making them again.
+# The folder can be moved; share/fonts are links into ref/: copy it with cp -L.
 #
 # A large region: one step at a time, with its bounds. Here Germany and Romania, their extracts merged by osmium into
 # dl/germany-romania.osm.pbf, which is there and so not fetched:
@@ -12,7 +12,7 @@
 # KEEP: a step is stopped when fewer G are free. LEAN=1: the loose routing tiles go once they are in the tar.
 set -eu
 STEPS=${STEPS:-tiles look routing search}; MEMORY=${MEMORY:-8G}; THREADS=${THREADS:-4}; KEEP=${KEEP:-30}; LEAN=${LEAN:-}
-region=${1:-europe/andorra}; bounds=${2:-1.35,42.40,1.85,42.70}
+region=${1:-europe/romania}; bounds=${2:-20.2,43.5,29.8,48.4}
 here=$(cd "$(dirname "$0")" && pwd)
 TOOLS=${TOOLS:-/bigdata/work/nav}; name=$(basename "$region"); out=${MAPS:-$TOOLS/maps}/$name
 bounded() { systemd-run --user --scope -q --slice="$slice" -p MemoryMax="$MEMORY" -- nice "$@"; }
@@ -34,6 +34,19 @@ look() {
   for f in "Noto Sans Regular" "Noto Sans Bold" "Noto Sans Italic"; do ln -sfn "$web/fonts/$f" "$out/share/fonts/$f"; done
   python3 -I "$style" "$web/styles/3d/style.json" "$out/share/styles/3d/style.json" "$out/share" "$out/tiles.pmtiles"
   python3 -I "$style" "$web/styles/3d/style.json" "$out/share/styles/night/style.json" "$out/share" "$out/tiles.pmtiles" --night
+  sed -i "s|file://$out/|file:///MAPS/|g" "$out/share/styles/3d/style.json" "$out/share/styles/night/style.json"   # view/Files.cpp
+  # Where the map stands until the car's place is known: the whole region, in 910 by 400.
+  python3 -I - "$bounds" "$out/share/styles/3d/style.json" "$out/share/styles/night/style.json" <<'EOF'
+import json, math, sys
+west, south, east, north = map(float, sys.argv[1].split(","))
+y = lambda lat: math.degrees(math.asinh(math.tan(math.radians(lat))))
+zoom = math.log2(min(910 / (east - west), 400 / (y(north) - y(south))) * 360 / 512)
+middle = math.degrees(math.atan(math.sinh(math.radians((y(south) + y(north)) / 2))))
+for path in sys.argv[2:]:
+    style = json.load(open(path, encoding="utf-8"))
+    style.update(center=[round((west + east) / 2, 4), round(middle, 4)], zoom=round(zoom, 2))
+    json.dump(style, open(path, "w", encoding="utf-8"), separators=(",", ":"))
+EOF
 }
 routing() {
   cd "$out/valhalla" && PATH=$TOOLS/venv312/lib/python3.12/site-packages/valhalla/bin:$TOOLS/venv312/bin:$PATH

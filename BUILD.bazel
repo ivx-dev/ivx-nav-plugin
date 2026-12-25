@@ -2,7 +2,7 @@ load("@ivx_hmi//bazel:plugin.bzl", "plugin_folder")
 
 exports_files(["config/navigation.json", "plugin.yaml"])
 
-# navigation.tar: the folder as it would be installed. It has no view, and no image installs it yet (README.md).
+# navigation.tar: the folder as it would be installed. Without its view, which needs MapLibre: cmake/plugin.cmake.
 plugin_folder(
     name = "navigation",
     package = "navigation",

@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 import "Guide.js" as Guide
 
 // On Home: the next turn in a line, no map; the parts of the manoeuvre card, smaller. Any width from 215 on. Godwit has

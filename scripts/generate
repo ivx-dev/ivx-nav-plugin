@@ -11,6 +11,6 @@ pin=$(grep -A2 'module_name = "ivx_hmi"' MODULE.bazel | sed -n 's/.*commit = "\(
 cp -a system/navigation "$to/system/"
 cp -a apps proto config plugin.yaml "$to/"
 python3 "$HMI/plugins/generate" plugins/navigation
-for part in apps/NavigationPlugin/lib apps/NavigationPlugin/main proto config; do cp -a "$to/$part/." "$part/"; done
+for part in apps/NavigationPlugin/lib apps/NavigationPlugin/main apps/NavigationView/lib apps/NavigationView/library proto config; do mkdir -p "$part"; cp -a "$to/$part/." "$part/"; done
 # What is ivx-hmi's own by its path there is another repository's here.
 git diff --stat -- apps proto config

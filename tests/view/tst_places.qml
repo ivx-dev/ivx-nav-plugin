@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import NavigationView
+import Navigation.View
 
 // The screen at the sizes of the shell's places: nothing lies on anything else, the shell's corners stay free, and the
 // credit the map's licences require is there.
@@ -14,7 +14,7 @@ TestCase {
     readonly property var guiding: ({ phase: "guiding", fix: "valid", latitude: 59.91, longitude: 10.74, heading: 0, destination: "The Very Long Name of an Old Library",
                                       remaining_s: 35000, remaining_m: 1234000, next: { turn: "left", road: "A Street with a Long Name Indeed", in_m: 300 },
                                       then: { turn: "right", road: "Another Street with a Long Name", in_m: 900 } })
-    Panel { id: panel; state: test.guiding; style: ""; onAsked: (what, value) => test.last = [what, value] }
+    Place { id: panel; state: test.guiding; style: ""; onAsked: (what, value) => test.last = [what, value] }
 
     function sizes() { return [[455, 400, true], [640, 400, true], [910, 400, true], [1280, 400, true], [439, 326, false], [894, 326, false]].map(s => ({ tag: s[0] + "x" + s[1], w: s[0], h: s[1], pane: s[2] })) }
     function lay(row, state) {

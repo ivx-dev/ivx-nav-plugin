@@ -8,7 +8,6 @@ namespace navigation {
 
 class Icon : public QQuickPaintedItem {
     Q_OBJECT
-    QML_ELEMENT
     Q_PROPERTY(QString name MEMBER m_name NOTIFY changed)
     Q_PROPERTY(QColor color MEMBER m_color NOTIFY changed)
     Q_PROPERTY(int size READ size WRITE setSize NOTIFY changed)

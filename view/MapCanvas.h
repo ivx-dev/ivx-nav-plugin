@@ -10,7 +10,6 @@ namespace navigation {
 
 class MapCanvas : public QQuickItem {
     Q_OBJECT
-    QML_ELEMENT
     Q_PROPERTY(QString style MEMBER m_style WRITE setStyle NOTIFY styleChanged)
     // latitude, longitude, heading: the vehicle's last position, or undefined. Between two of them it is moved evenly.
     Q_PROPERTY(QVariant fix MEMBER m_fix WRITE setFix NOTIFY fixChanged)
@@ -22,6 +21,9 @@ class MapCanvas : public QQuickItem {
     Q_PROPERTY(QPointF anchor MEMBER m_anchor WRITE setAnchor NOTIFY anchorChanged)  // where the vehicle stands, 0 to 1
     Q_PROPERTY(double turned MEMBER m_turned WRITE setTurned NOTIFY turnedChanged)  // 0: north is up, 1: the heading is
     Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged)
+    // Until there is a fix the map shows its own region: the style's `center` at this `zoom` (maps/build.sh); 0: it says none.
+    Q_PROPERTY(double home READ home NOTIFY homeChanged)
+    Q_PROPERTY(bool placed READ placed NOTIFY placedChanged)
     Q_PROPERTY(bool failed READ failed NOTIFY loadedChanged)  // the style could not be read
     Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
     Q_PROPERTY(QPointF vehicle READ vehicle NOTIFY viewChanged)      // on the item
@@ -40,6 +42,8 @@ public:
     void setTurned(double turned);
     bool loaded() const { return m_loaded; }
     bool failed() const { return m_failed; }
+    double home() const { return m_home; }
+    bool placed() const { return m_placed; }
     bool moving() const { return m_moving; }
     QPointF vehicle() const;
     double bearing() const;
@@ -59,6 +63,8 @@ signals:
     void anchorChanged();
     void turnedChanged();
     void loadedChanged();
+    void homeChanged();
+    void placedChanged();
     void movingChanged();
     void viewChanged();
 
@@ -82,6 +88,7 @@ private:
     QVariantList m_route;
     QPointF m_anchor{0.5, 0.5};
     double m_zoom = 15, m_pitch = 0, m_turned = 0;
+    double m_home = 0, m_homeLatitude = 0, m_homeLongitude = 0;
     bool m_follow = true, m_loaded = false, m_failed = false, m_styled = false, m_moving = false, m_placed = false;
     Place m_from, m_to, m_shown;
     double m_awayLatitude = 0, m_awayLongitude = 0;  // of the camera from the vehicle, when following began again

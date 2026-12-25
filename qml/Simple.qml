@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 import "Guide.js" as Guide
 
 // Turn by turn in a third of the screen: no map. Laid out by us from Godwit's elements: its manoeuvre card, larger, with

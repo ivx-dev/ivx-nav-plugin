@@ -11,6 +11,7 @@
 #include <QSGSimpleTextureNode>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace navigation {
 namespace {
@@ -98,8 +99,19 @@ void MapCanvas::make() {
         m_failed = true;
         emit loadedChanged();
     });
-    if (m_style.startsWith('{')) m_map->setStyleJson(m_style);
-    else m_map->setStyleUrl(m_style);
+    const QString text = m_style.startsWith('{') ? m_style : navigation::style(m_style);
+    if (text.isEmpty()) {
+        qWarning("the map: its style cannot be read");
+        m_failed = true;
+        emit loadedChanged();
+    } else {
+        const auto said = QJsonDocument::fromJson(text.toUtf8()).object();
+        const auto at = said["center"].toArray();
+        m_home = at.size() == 2 ? said["zoom"].toDouble() : 0;
+        m_homeLongitude = at[0].toDouble(), m_homeLatitude = at[1].toDouble();
+        m_map->setStyleJson(text);
+        emit homeChanged();
+    }
     camera();
 }
 
@@ -137,10 +149,11 @@ void MapCanvas::setFix(const QVariant& fix) {
         m_span = m_placed && metres < Jump ? std::min(m_since.elapsed(), LongestSpan) : 0;
         m_from = m_shown;
         m_to = to;
-        m_placed = true;
+        const bool first = !std::exchange(m_placed, true);
         m_since.start();
         move(true);
         if (!m_span) step();
+        if (first) emit placedChanged();
     }
     emit fixChanged();
 }
@@ -174,6 +187,7 @@ void MapCanvas::camera() {
         to.bearing = turn(0, m_shown.heading) * m_turned;
     } else if (m_turned == 0) {
         to.bearing = 0.0;
+        if (m_follow && m_home > 0) to.center = QVariant::fromValue(QMapLibre::Coordinate(m_homeLatitude, m_homeLongitude));
     }
     m_map->jumpTo(to);
     emit viewChanged();

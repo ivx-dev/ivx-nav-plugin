@@ -1,6 +1,7 @@
 // The view's tests: tst_*.qml with a finger, offline.
 #include "Drive.h"
 #include "Files.h"
+#include "Items.h"
 #include "MapCanvas.h"
 #include "Town.h"
 
@@ -25,7 +26,7 @@ class Setup : public QObject {
     Q_OBJECT
 public slots:
     void applicationAvailable() { QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL); }
-    void qmlEngineAvailable(QQmlEngine* engine) { engine->rootContext()->setContextProperty("bench", new Bench); }
+    void qmlEngineAvailable(QQmlEngine* engine) { navigation_items(); engine->rootContext()->setContextProperty("bench", new Bench); }
 };
 
 QUICK_TEST_MAIN_WITH_SETUP(views, Setup)

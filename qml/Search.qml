@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 import "Guide.js" as Guide
 
 // The search of Godwit's NavApp.qml: the field, the keyboard (parked only), the results, the route to look at, Start.

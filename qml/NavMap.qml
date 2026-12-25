@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 import "Guide.js" as Guide
 
 // Godwit's apps/NavMap.qml on our own map item, for the gate and the even movement between two positions: the route's
@@ -18,13 +19,25 @@ Item {
     Component.onCompleted: {
         if (kept && kept.level) { headingUp = kept.headingUp; threeD = kept.threeD; level = kept.level }
         else if (guiding) level = Guide.zoomFor(state.next)
+        if (!canvas.placed && canvas.home) region()
         canvas.zoom = level
         made = true
     }
     property bool made: false
     onHeadingUpChanged: if (kept) kept.headingUp = headingUp
     onThreeDChanged: if (kept) kept.threeD = threeD
-    onLevelChanged: if (kept) kept.level = level
+    onLevelChanged: if (kept && canvas.placed) kept.level = level
+    // Nobody knows yet where the car is: the region that the maps are of; near the car from its first fix on.
+    function region() { level = Math.round(canvas.home); canvas.zoom = level }
+    Connections {
+        target: canvas
+        function onHomeChanged() { if (map.made && !canvas.placed && canvas.home) map.region() }
+        function onPlacedChanged() {
+            if (!map.made || !canvas.home) return
+            map.level = map.kept && map.kept.level ? map.kept.level : map.guiding ? Guide.zoomFor(map.state.next) : 15
+            canvas.zoom = map.level
+        }
+    }
     readonly property int least: 3
     readonly property int most: 18
     clip: true

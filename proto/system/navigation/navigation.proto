@@ -104,7 +104,8 @@ message NavigationState {
     int32 heading = 26;
     int32 speed_kmh = 27;
     bool simulated = 28;
-    bool parked = 29;
+    string maps = 29;
+    bool parked = 30;
 }
 
 message NavCar {

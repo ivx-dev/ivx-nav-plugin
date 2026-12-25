@@ -1,10 +1,10 @@
 import QtQuick
 import QtTest
-import NavigationView
+import Navigation.View
 
 TestCase {
     name: "Card"
-    Card { id: card; width: 440; state: ({}) }
+    Line { id: card; width: 440; state: ({}) }
     Manoeuvre { id: turn; width: 380; state: ({}) }
     Arrival { id: arrival; state: ({}) }
     function text(name) { return findChild(card, name).text }

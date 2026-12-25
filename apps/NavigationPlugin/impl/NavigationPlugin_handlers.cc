@@ -227,6 +227,7 @@ NavigationState whole(const NavigationPluginState& s) {
     m.planning = s.planning;
     m.problem = s.problem;
     m.parked = parked(s);
+    put(m.maps, s.maps);
     if (const auto* n = s.guiding ? next(s) : nullptr) {
         m.has_next = true;
         m.next = *n;
@@ -335,6 +336,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
     else {
         const std::string maps = params.str("maps");
         std::getline(std::ifstream(maps + "/version"), s.version);
+        if (std::ifstream(maps + "/tiles.pmtiles") && maps.size() < sizeof NavigationState{}.maps) s.maps = maps;
         using Found = std::vector<system_navigation_NavPlace>;
         s.planner = std::make_unique<Worker<NavigationPluginState::Trip, Planned>>(
             [router = std::shared_ptr(valhallaRouter(maps))](const auto& trip, const auto& given_up) { return router->plan(trip.from, trip.to, given_up); },

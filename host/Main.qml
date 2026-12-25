@@ -1,5 +1,5 @@
 import QtQuick
-import NavigationView
+import Navigation.View
 import NavigationHost
 
 // A stand-in for the shell: the view at the size of its place, with the shell's two signs drawn over the pane.
@@ -32,9 +32,9 @@ Window {
         width: window.from || parent.width; height: parent.height
         sourceComponent: window.view === "card" ? card : window.view === "full" ? full : pane
     }
-    Component { id: card; Rectangle { color: Theme.bg; Card { anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter } state: drive.state } } }
-    Component { id: full; Panel { state: drive.state; route: drive.route; style: window.mapStyle; onAsked: (what, value) => drive.ask(what, value) } }
-    Component { id: pane; Pane { state: drive.state; route: drive.route; style: window.mapStyle; onAsked: (what, value) => drive.ask(what, value) } }
+    Component { id: card; Rectangle { color: Theme.bg; Line { anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter } state: drive.state } } }
+    Component { id: full; Place { state: drive.state; route: drive.route; style: window.mapStyle; onAsked: (what, value) => drive.ask(what, value) } }
+    Component { id: pane; Place { corner: Qt.size(100, 60); state: drive.state; route: drive.route; style: window.mapStyle; onAsked: (what, value) => drive.ask(what, value) } }
     Repeater {
         model: window.view === "pane" ? [8, window.width - 42] : []
         Rectangle { required property int modelData; x: modelData; y: 8; width: 34; height: 34; radius: 17; color: "#33221a"; border.color: "#8c7d71" }

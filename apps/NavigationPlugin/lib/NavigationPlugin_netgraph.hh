@@ -36,9 +36,24 @@ namespace system_navigation::netgraph {
 
 
 
-// This node has no .art-declared outbound peers (no `connect` arrows
-// from any composition or cluster reach it as a source). The
-// netgraph namespace exists for include-path stability; add
-// connects in a composition or cluster to populate it.
+// Peer NavigationView (reached from NavigationPlugin's outbound connects).
+//
+// Cast (fire-and-forget): cast(*this, msg, netgraph::navigationview).
+inline constexpr ::theia::runtime::TipcAddr navigationview = {
+    0xd0495302u, 20u, "navigation_view"
+};
+// Call (sync request/reply): a RemoteRef the caller declares + connect()s,
+//   netgraph::NavigationViewRef ref; ref.connect();
+//   auto r = ::theia::runtime::call<Reply>(ref, req, act, timeout_ms);
+// RemoteRef tags its trace with the peer's kNodeName only, so a tiny
+// local peer-tag suffices — no need to pull in the peer node's full lib
+// header (which, cross-process, isn't even in this app's tree).
+struct NavigationView_peer {
+    static constexpr const char* kNodeName = "navigation_view";
+};
+using NavigationViewRef =
+    ::theia::runtime::RemoteRef<NavigationView_peer, 0xd0495302u, 20u>;
+
+
 
 }  // namespace system_navigation::netgraph

@@ -1,6 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_test")
 
-# The navigation process alone, asked as a map, the audio side and a remote display would: it has no view (plugins/navigation/README.md).
+# The navigation process alone, asked as a map, the audio side and a remote display would: without its view.
 cc_test(
     name = "navigation_test",
     size = "small",

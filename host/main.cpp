@@ -2,6 +2,7 @@
 // --seconds measures: the frames while the map follows the drive, memory, the time to the first map. --grab saves the picture at its end.
 #include "Drive.h"
 #include "Files.h"
+#include "Items.h"
 #include "MapCanvas.h"
 #include "Town.h"
 
@@ -57,6 +58,7 @@ int main(int argc, char** argv) {
     if (style == "town" || style == "day") style = town::style(style == "town");
     if (region) style = QUrl::fromLocalFile(args.value("maps") + (args.isSet("light") ? "/share/styles/3d" : "/share/styles/night") + "/style.json").toString();
 
+    navigation_items();
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{"view", args.value("view")}, {"mapStyle", style}, {"dark", !args.isSet("light")}, {"from", args.value("from").toInt()}, {"query", args.value("search")}, {"turned", args.isSet("turned")}, {"tilted", args.isSet("tilted")}, {"zoom", args.value("zoom").toInt()}, {"width", args.value("width").toInt()}, {"height", args.value("height").toInt()}});

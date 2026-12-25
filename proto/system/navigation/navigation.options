@@ -17,6 +17,7 @@ system_navigation.NavigationState.results   max_count:5
 system_navigation.NavigationState.destination   max_size:32
 system_navigation.NavigationState.destination_name   max_size:48
 system_navigation.NavigationState.data_version   max_size:32
+system_navigation.NavigationState.maps   max_size:96
 system_navigation.NavRoutePart.shape   max_size:4096
 system_navigation.NavSearch.query   max_size:48
 system_navigation.NavPreviewAsk.place   max_size:32

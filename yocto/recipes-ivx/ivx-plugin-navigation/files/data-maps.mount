@@ -1,0 +1,13 @@
+# The maps are not in the image: a file system of their own, by its label (maps/disk.sh).
+[Unit]
+Description=The navigation's maps
+ConditionPathExists=/dev/disk/by-label/ivx-maps
+Before=theia-supervisor.service
+
+[Mount]
+What=/dev/disk/by-label/ivx-maps
+Where=/data/maps
+Options=ro,noexec,nosuid,nodev,noatime
+
+[Install]
+WantedBy=multi-user.target

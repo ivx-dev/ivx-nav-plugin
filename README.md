@@ -1,19 +1,24 @@
 # The car's navigation (plugin 20, `system.navigation`)
 
-A map and turn-by-turn guidance. In no image yet, and the two halves do not meet yet: the view is driven by a played
-drive, the presenter's service by the vehicle's Databroker or a test. Aarch64 is not built yet.
+A map and turn-by-turn guidance: a process under Theia's supervisor and a view that IVI Core loads. In no image yet: it was put by
+hand into a guest of the emulator (25 December 2026), where Core loads the view, the process reads the car's place, and a played
+drive moves it. Aarch64 is not built yet.
 
 | Folder | What |
 |---|---|
-| `view/` | the Qt view: `Card` (Home), `Panel` (the middle, 894 or 439 by 326), `Pane` (the left pane, 455 to 1280 by 400): in a third of the screen turn by turn, wider the map. It draws `state`, whose names are the service's, and keeps nothing |
+| `qml/` | the view: `Card` (Home), `Panel` (the middle, 894 or 439 by 326), `Pane` (the left pane, 455 to 1280 by 400), each with IVI Core's `model`. `Service` makes of it the `state` that `Place` and `Line` draw: in a third of the screen turn by turn, wider the map |
+| `apps/NavigationView/` | the view's node: the presenter's state as `qml/` reads it, and what a person asks for as its operations |
+| `view/` | what the QML needs of C++, `Navigation.Items`: a library of its own beside the view's, which stays in the process when Core unloads the view |
 | `view/MapCanvas` | the map as an item of the scene: [MapLibre Native for Qt](https://github.com/maplibre/maplibre-native-qt), its core library alone (BSD-2), in the scene's own OpenGL context; no web view, no QtLocation |
 | `view/Files` | the one gate of the map's library: files of this unit, nothing over the network |
 | `host/` | the application on the build machine: a stand-in shell, and a stand-in presenter that plays a drive |
 | `maps/` | makes a region's maps on the build machine; what it makes is not in this repository |
+| `cmake/plugin.cmake`, `yocto/` | the plugin for an image: the build with its SDK, and this repository's own layer with the recipe |
 | `system/`, `apps/`, `proto/`, `config/` | the presenter's process, from ivx-hmi `plugins/navigation` (at `f79489f`) with its rules and its test |
 | `tests/service/`, `tests/view/` | the service's rules; a finger on the views, and that nothing is asked of the network |
 
-    maps/build.sh                                # Andorra's maps, once
+    maps/build.sh europe/andorra 1.35,42.40,1.85,42.70    # the host application's small region, once
+    maps/build.sh                                # Romania, what the car has
     ./build.sh && build/nav-host                 # --help. Space stops, L loses the position, O the whole way, F follows
     scripts/on-gpu build/nav-host --seconds 14    # measures on the Intel GPU, no window
     build/nav-host --width 455 --light; build/nav-host --browse; build/nav-host --map town    # town: invented, no maps
@@ -72,7 +77,8 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
   times a second. `FixType` `NONE`, or three seconds without a publication: the fix is lost. Its age is reckoned from when
   it arrived, never from the signal's own `Timestamp`. It is in no log and goes to nobody but this plugin's view. Where no
   Databroker is named: a stand-in, `Fix`, a point with its expiry, for tests; where one is named `Fix` is refused;
-- whether the car is parked: a stand-in, `Car`, with its expiry; not known is not parked. To come from the Vehicle Observer;
+- whether the car is parked: a stand-in, `Car`, with its expiry; not known is not parked. The view does not go by it: whether typing is
+  allowed is IVI Core's word (`model.typing`), which asks State Management;
 - **the search: an index of our own** (`impl/Search.cc`), the bundle's `search.sqlite`, made by `maps/search.py`: towns, streets,
   and things with a name or of a kind (`maps/kinds.json`: "Tankstelle", "benzinărie ploiești"). Words may be begun only,
   without accents, in another language that OpenStreetMap has, or with a slip or two; the nearer and the larger come first.
@@ -80,9 +86,8 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
 - for tests alone (`stand_ins`): five invented places, whose answer comes with `SearchDone`;
 - the prompt: made 200 m before a manoeuvre, lasting 10 s.
 
-**Everything is on the unit for Germany and Romania, the map's picture too** (the owner, 25 December 2026: Germany and
-Romania; the network is allowed and not asked for). The local way was the easier one, already gone for Andorra. The map's
-picture over the network, with a cache, stays open for what lies outside the two; the gate (`view/Files.cpp`) would then
+**Everything is on the unit, and the unit has Romania alone**, for tests and in the car (the owner, 25 December 2026). The map's
+picture over the network, with a cache, stays open for what lies outside; the gate (`view/Files.cpp`) would then
 let one named host through. Routes and search stay on the unit in any case: the exact from and to never leave the car.
 
 ## The owner's six choices: the defaults taken until he answers (his to change)
@@ -92,7 +97,7 @@ Where the service needs an answer it takes the one of the page of choices' "what
 
 | His choice | The default here |
 |---|---|
-| 1. map data and its licence | decided: OpenStreetMap on the unit (25 December 2026); the region is Europe, kilometres |
+| 1. map data and its licence | decided: OpenStreetMap on the unit (25 December 2026); the region is Romania, kilometres |
 | 2. the provider of routes and search | Valhalla for routes, an index of our own for the search, on the unit |
 | 3. the position | the car's exact position, read by this process alone, kept no longer than guidance needs |
 | 4. what is drawn and what is said | neither: the state and the prompt are given to whoever asks, nobody asks yet |
@@ -121,8 +126,16 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `tests/service/look.cc` | names looked for in a bundle, for measuring |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
 
-**Its limit of memory under Theia's supervisor** must not be `mem_limit_bytes` at 1 GiB: that counts addresses, and
-Valhalla maps the whole file of tiles, which is larger. A limit of its memory group is the right one.
+## In an image
+
+`yocto/` is a layer with one recipe, `ivx-plugin-navigation`. The image names it, and the commits `SRCREV_own` (this repository) and
+`SRCREV_hmi` (the image's own of ivx-hmi: Core refuses a view of another interface). This repository is private, so only an image made
+on a machine that has it can. The recipe brings no maps: `maps/disk.sh` makes a file system of them, labelled `ivx-maps`, and
+`data-maps.mount` mounts that read only on `/data/maps`. Without it the plugin says that there are none.
+
+Its rights on the vehicle are the five signals of `ivx-navigation.scope`, to read. Its limit is that of its memory group
+(`system.memory_mb`). ivx-hmi's 1 GiB of `mem_limit_bytes` is lifted by `cmake/plugin.cmake`: it counts addresses, Valhalla maps the
+whole file of routing tiles, and with less it ends the process at the first route.
 
 ```sh
 scripts/bazel test --lockfile_mode=error //tests/service:all

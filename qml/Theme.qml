@@ -16,7 +16,7 @@ QtObject {
     readonly property color onAlert: dark ? "#000000" : "#ffffff"
     readonly property bool shadows: !dark
     readonly property string font: regular.name
-    property FontLoader regular: FontLoader { source: "../assets/fonts/Inter-Regular.ttf" }
-    property FontLoader semibold: FontLoader { source: "../assets/fonts/Inter-SemiBold.ttf" }
-    property FontLoader bold: FontLoader { source: "../assets/fonts/Inter-Bold.ttf" }
+    property FontLoader regular: FontLoader { source: "assets/fonts/Inter-Regular.ttf" }
+    property FontLoader semibold: FontLoader { source: "assets/fonts/Inter-SemiBold.ttf" }
+    property FontLoader bold: FontLoader { source: "assets/fonts/Inter-Bold.ttf" }
 }

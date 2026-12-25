@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 
 // The search of Godwit's NavApp.qml, closed.
 Tile {

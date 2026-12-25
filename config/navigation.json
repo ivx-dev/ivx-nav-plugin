@@ -4,6 +4,14 @@
     "navigation_plugin": {
       "maps": "/data/maps/current",
       "stand_ins": false
+    },
+    "process": {
+      "maps": "/data/maps/current",
+      "stand_ins": false
     }
+  },
+  "aliases": {
+    "process": "navigation_plugin",
+    "view": "navigation_view"
   }
 }

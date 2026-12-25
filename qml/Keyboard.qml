@@ -1,5 +1,6 @@
 // Godwit's components/Keyboard.qml, unchanged but for its imports and the font.
 import QtQuick
+import Navigation.Items
 
 // On-screen keyboard for short text such as Wi-Fi passwords.
 // Letters; numbers and symbols; and, from the #+= key, the rest of the

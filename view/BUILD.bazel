@@ -1,0 +1,10 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+# The items' one function alone, so that the view's node compiles here. The items need Qt Quick and MapLibre: CMake builds and links
+# them (CMakeLists.txt here), for the host and for an image.
+cc_library(
+    name = "items",
+    hdrs = ["Items.h"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+)

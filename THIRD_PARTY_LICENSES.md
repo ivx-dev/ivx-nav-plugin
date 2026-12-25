@@ -7,15 +7,15 @@ From <https://github.com/trailcurrentoss/TrailCurrentGodwit> at `c63285a4e21ef07
 
 | Here | There | Changed |
 |---|---|---|
-| `view/qml/Theme.qml` | `qml/Theme.qml` | the colours used here, unchanged; dark unless told; loads the font |
-| `view/qml/Tile.qml`, `Num.qml`, `Keyboard.qml` | `qml/components/Card.qml`, `Num.qml`, `Keyboard.qml` | the card without its selection ring, renamed; the font named |
+| `qml/Theme.qml` | `qml/Theme.qml` | the colours used here, unchanged; dark unless told; loads the font |
+| `qml/Tile.qml`, `Num.qml`, `Keyboard.qml` | `qml/components/Card.qml`, `Num.qml`, `Keyboard.qml` | the card without its selection ring, renamed; the font named |
 | `view/Icon.*` | `qml/components/Icon.qml`, `src/iconprovider.cpp` | one painted item in place of an image provider |
-| `view/qml/Panel.qml`, `Manoeuvre.qml`, `Arrival.qml`, `Search.qml` | `qml/apps/NavApp.qml` | in four files; what differs is in README.md |
-| `view/qml/NavMap.qml` | `qml/apps/NavMap.qml` | on our own map item; no trails |
-| `view/qml/Guide.js` | `qml/DemoData.js`, `Ring.js`, `Hmi.qml` | metres and seconds |
+| `qml/Place.qml`, `Manoeuvre.qml`, `Arrival.qml`, `Search.qml` | `qml/apps/NavApp.qml` | in four files; what differs is in README.md |
+| `qml/NavMap.qml` | `qml/apps/NavMap.qml` | on our own map item; no trails |
+| `qml/Guide.js` | `qml/DemoData.js`, `Ring.js`, `Hmi.qml` | metres and seconds |
 | `host/Drive.cpp` (`kind`, `line`, reading a route) | `src/router.cpp` | from Valhalla's answer in a file |
 | `apps/NavigationPlugin/impl/Valhalla.cc` (`turn`) | `src/router.cpp` | to our model's names |
-| `view/assets/shadow*.png` | `assets/` | nothing |
+| `qml/assets/shadow*.png` | `assets/` | nothing |
 
 MIT License
 
@@ -44,8 +44,8 @@ SOFTWARE.
 
 | Files | Licence | Whose |
 |---|---|---|
-| `view/assets/icons/*.svg` | MIT, `view/assets/icons/LICENSE-ionicons` | Ionicons, © 2015-present Ionic |
-| `view/assets/fonts/Inter-*.ttf` | OFL-1.1, `view/assets/fonts/LICENSE-inter.txt` | The Inter Project Authors |
+| `qml/assets/icons/*.svg` | MIT, `qml/assets/icons/LICENSE-ionicons` | Ionicons, © 2015-present Ionic |
+| `qml/assets/fonts/Inter-*.ttf` | OFL-1.1, `qml/assets/fonts/LICENSE-inter.txt` | The Inter Project Authors |
 
 ## Used, not in this repository
 

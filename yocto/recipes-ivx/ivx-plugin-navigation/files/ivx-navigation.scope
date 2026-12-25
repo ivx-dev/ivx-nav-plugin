@@ -1,0 +1,7 @@
+# What navigation reads (NavigationPlugin_handlers.cc, signals()). It sets nothing.
+group:theia
+read:Vehicle.CurrentLocation.Latitude
+read:Vehicle.CurrentLocation.Longitude
+read:Vehicle.CurrentLocation.Heading
+read:Vehicle.CurrentLocation.GNSSReceiver.FixType
+read:Vehicle.Speed

@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 import "Guide.js" as Guide
 
 // The manoeuvre card of Godwit's NavApp.qml: the next turn, and what comes then.

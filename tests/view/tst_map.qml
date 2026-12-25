@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import NavigationView
+import Navigation.View
 
 // The map of the invented town with a finger on it. It asks nothing of the network.
 TestCase {
@@ -11,12 +11,24 @@ TestCase {
     visible: true
     property var drive: bench.drive()
     property int asked: -1                              // before the map is made: other tests here ask
-    Pane { id: pane; width: 910; height: 400; state: test.drive.state; route: test.drive.route; style: "" }
+    Place { corner: Qt.size(100, 60); id: pane; width: 910; height: 400; state: test.drive.state; route: test.drive.route; style: "" }
 
     function initTestCase() {
         asked = bench.held()
         pane.style = bench.town()
         tryCompare(pane.map.canvas, "loaded", true, 10000)
+    }
+    Component { id: maps; NavMap { width: 910; height: 400; state: ({ phase: "browsing", fix: "none" }) } }
+    function test_region_until_there_is_a_place() {
+        const style = Object.assign(JSON.parse(bench.town()), { center: [10.73, 59.92], zoom: 11.4 })
+        const map = createTemporaryObject(maps, test, { style: JSON.stringify(style) })
+        tryCompare(map.canvas, "loaded", true, 10000)
+        compare(map.level, 11); tryCompare(map.canvas, "zoom", 11)
+        verify(!map.canvas.placed)
+        map.state = { phase: "browsing", fix: "valid", latitude: 59.915, longitude: 10.74, heading: 0 }
+        compare(map.level, 15); tryCompare(map.canvas, "zoom", 15)
+        tryCompare(map.canvas, "moving", false, 3000)
+        fuzzyCompare(map.canvas.vehicle.x, 455, 2)
     }
     function init() {
         drive.lost = false; drive.metres = 0

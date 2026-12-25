@@ -3,6 +3,14 @@ package system.navigation
 import system.ivx_plugin.*
 
 composition NavigationPlugin { prototype NavigationPlugin navigation_plugin }    // a process
+composition NavigationView   { prototype NavigationView   navigation_view }      // a library (gen-fc --library)
 
-// What is deployed. It has no view: nothing draws it yet (package.art).
+// Who talks to whom: gives the handlers their peers' addresses (lib/*_netgraph.hh). Not built.
+composition NavigationWiring {
+    prototype NavigationPlugin process
+    prototype NavigationView   view
+    connect view.control to process.control
+}
+
+// What is deployed. The view is not: the process that loads it is another system's.
 cluster Applications { composition NavigationPlugin navigation }

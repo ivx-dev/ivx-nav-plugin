@@ -47,7 +47,7 @@ struct NavigationPluginState {
     // The way that is being worked out, or was last and could not be. Without a planner: the tests' two straight legs.
     struct Trip { Point from; system_navigation_NavPlace to; };
     std::unique_ptr<Worker<Trip, Planned>> planner;
-    std::string version;
+    std::string version, maps;                         // the bundle; its folder where a map to draw is in it
     uint32_t ticket = 0;
     bool planning = false, again = false;              // again: from here on, for what is guided
     system_navigation_NavPlace asked{};

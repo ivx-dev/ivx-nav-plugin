@@ -1,0 +1,33 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
+package(default_visibility = ["//visibility:public"])
+
+# As ivx-hmi's plugins have it (artheia gen-fc --library writes it once).
+cc_library(
+    name = "navigation_state",
+    hdrs = [
+        "NavigationView_library.hh",
+        "NavigationView_state.hh",
+    ],
+    includes = [".."],
+    copts = ["-std=c++17", "-fPIC"],
+    deps = [
+        "//proto:platform_protos",
+        "//view:items",
+        "@ivx_hmi//plugins/common:view",
+        "@pero_theia//platform/runtime:node_library_headers",
+    ],
+)
+
+cc_library(
+    name = "navigation_impl",
+    srcs = ["NavigationView_handlers.cc"],
+    copts = [
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-fPIC",
+        "-fno-gnu-unique",   # or the library stays in the process after its unload
+    ],
+    deps = ["//apps/NavigationView/lib:navigation_lib"],
+)

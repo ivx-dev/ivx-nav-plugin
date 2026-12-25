@@ -2,7 +2,7 @@
 // are apart: a preview never starts guidance. Offline: routes are Valhalla's and names an index's, of the maps on the
 // unit; its position is the car's, read from the vehicle's Databroker (ivx-hmi vehicle/link) and given to nobody else, or,
 // where no Databroker is named, the one a stand-in sets. It opens no other connection.
-// Not in an image. After a change: scripts/generate.
+// After a change: scripts/generate.
 package system.navigation
 
 import system.ivx_plugin.*
@@ -98,6 +98,7 @@ message NavigationState {
     int32 heading                           // of the car, degrees from north; -1: not known
     int32 speed_kmh                         // -1: not known
     bool simulated                          // the position is no real car's
+    string maps [max_size:96]               // the bundle's folder, where it has a map to draw: the view reads that itself
     bool parked                             // known to be; false also when it is not known: nothing may ask for typing
 }
 message NavCar { bool parked  uint32 lasts_ms }                    // the car's state; after it, not known
@@ -147,5 +148,14 @@ node atomic NavigationPlugin {
     params {
         maps: string = "/data/maps/current"     // the bundle on the unit (maps/build.sh)
         stand_ins: bool = false                 // for tests: routes of two straight legs, along no road
+    }
+}
+
+node atomic NavigationView {
+    tipc type=0xd0495302 instance=20
+    reporting = true
+    ports {
+        client control requires NavigationControl
+        receiver events requires NavigationEvents
     }
 }

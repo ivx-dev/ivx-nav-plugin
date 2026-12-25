@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 
 // Godwit's apps/NavApp.qml from 894 wide on. Its margins and sizes are kept; what differs, and why, is in README.md.
 Item {

@@ -1,4 +1,5 @@
 import QtQuick
+import Navigation.Items
 import "Guide.js" as Guide
 
 // The card of Godwit's NavApp.qml with the time of arrival, the destination and End.
