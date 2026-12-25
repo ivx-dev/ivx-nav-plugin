@@ -14,7 +14,8 @@ Item {
     // Its size class will say so; until then this one width does.
     readonly property int fullFrom: 700
     property bool simple: width < fullFrom
-    // What a person asked for: search (the words), preview (a place), start (a preview), stop
+    // What a person asked for: search (the words), preview (a place), start (a preview), drop (it), stop (what is guided),
+    // keep (its destination, or not any more), forget (a place; none: the history)
     signal asked(string what, var value)
 
     readonly property var map: full.item ? full.item.map : null

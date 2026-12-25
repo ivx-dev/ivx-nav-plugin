@@ -139,6 +139,9 @@ int main(int, char** argv) {
     const std::string state = std::string(getenv("TEST_TMPDIR")) + "/state";
     CHECK(mkdir(state.c_str(), 0700) == 0 && mkdir((state + "/navigation").c_str(), 0700) == 0);
     setenv("IVX_PLUGIN_STATE", state.c_str(), 1);
+    const std::string going = std::string(getenv("TEST_TMPDIR")) + "/run";
+    CHECK(mkdir(going.c_str(), 0700) == 0 && mkdir((going + "/navigation").c_str(), 0700) == 0);
+    setenv("IVX_PLUGIN_RUN", going.c_str(), 1);
 
     // ---- With no maps on the unit it says so, and invents no way.
     run(argv[1], "/nowhere", log);
@@ -271,10 +274,13 @@ int main(int, char** argv) {
     CHECK(kept() == "Hill Bakery; " && keep(true) == PLUGIN_NO_SUCH);        // guided to in RT-04; the library was a preview
     s = to("library");
     CHECK(!s.kept[0] && !s.saved && start(s.preview) == PLUGIN_OK && kept() == "Old Library; Hill Bakery; ");
-    CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);             // while guided, the star is the guided place's
+    // While guided to the library, the bakery to look at: an offer, with a star of its own.
+    s = to("bakery");
+    CHECK(s.phase == NAV_GUIDING && std::string(s.destination_name) == "Old Library" && s.has_offer && std::string(s.offer.destination_name) == "Hill Bakery" && s.offer.distance_m > 4400);
+    CHECK(ask<NavigationAnswer>(NavDrop{}).reason == PLUGIN_OK && !now().has_offer && now().phase == NAV_GUIDING);
     s = to("bakery");
     const uint32_t before = s.places;
-    CHECK(s.kept[0] && !s.saved && keep(true) == PLUGIN_OK && now().saved && now().places == before + 1);
+    CHECK(s.offer.kept[0] && !s.offer.saved && keep(true) == PLUGIN_OK && now().offer.saved && !now().saved && now().places == before + 1);
     CHECK(kept() == "*Hill Bakery; Old Library; ");
     const std::string places = std::string(getenv("TEST_TMPDIR")) + "/state/navigation/places";
     struct stat of{};
@@ -290,7 +296,17 @@ int main(int, char** argv) {
     size_t logged = noted();
     run(argv[1], town, log);
     CHECK(kept() == "*Hill Bakery; Old Library; ");
-    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK && preview(ask<NavPlaces>(NavPlacesAsk{}).kept[1].place.id) == PLUGIN_OK);   // without a search
+    // Killed while it guided to the library: with a fix it goes on, and once stopped it does not.
+    CHECK(now().phase == NAV_BROWSING && fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
+    s = settled();
+    CHECK(s.phase == NAV_GUIDING && std::string(s.destination_name) == "Old Library" && !s.has_offer && s.has_next);
+    CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);
+    logged += noted();
+    end();
+    run(argv[1], town, log);
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK && settled().phase == NAV_BROWSING);
+    std::puts("PASS RT-11 a preview while guided; killed, guidance goes on with the next fix; stopped, it does not");
+    CHECK(preview(ask<NavPlaces>(NavPlacesAsk{}).kept[1].place.id) == PLUGIN_OK);   // without a search
     s = settled();
     CHECK(s.phase == NAV_PREVIEW && std::string(s.destination_name) == "Old Library" && s.kept[0]);
     CHECK(forget("", false) == PLUGIN_INVALID && forget("nowhere", false) == PLUGIN_NO_SUCH && forget("", true) == PLUGIN_OK && kept() == "*Hill Bakery; ");

@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     to.latitude = std::atof(argv[4]), to.longitude = std::atof(argv[5]);
     for (int i = 0, times = argc > 6 ? std::atoi(argv[6]) : 3; i < times; ++i) {
         const auto start = std::chrono::steady_clock::now();
-        const auto p = router->plan({std::atof(argv[2]), std::atof(argv[3])}, to, [] { return false; });
+        const auto p = router->plan({std::atof(argv[2]), std::atof(argv[3])}, -1, to, [] { return false; });
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         std::printf("%.1f ms: problem %d, %u m, %u s, %zu points, %zu manoeuvres; now %ld MB of its own and %ld MB of files, at most %ld MB together\n", ms,
                     int(p.problem), p.route.metres, p.route.seconds, p.route.points.size(), p.route.manoeuvres.size(),

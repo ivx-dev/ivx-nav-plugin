@@ -185,6 +185,29 @@ int main(int, char** argv) {
     until([](const auto& n) { return at(n, 59.9110, 10.7460); });
     std::puts("PASS PO-05 silence for three seconds or no Databroker: the fix is lost, the way stays; both come back");
 
+    // ---- Turned off the way into 3 Street: a new way, by itself, and one alone when the car then stands.
+    const auto old = now().route_revision;
+    double north = 59.9110;
+    for (int i = 0; i < 24 && now().route_revision == old; ++i) {
+        car.set({true, north += 0.0002, 10.7480, 0, 30, "THREE_D"});
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    s = now();
+    CHECK(s.route_revision == old + 1 && s.phase == NAV_GUIDING && std::string(s.destination_name) == "Hill Bakery" && north > 59.9120);
+    std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+    CHECK(now().route_revision == old + 1);
+    // From between two corners it goes on the way the car is heading.
+    car.set({true, 59.9125, 10.7480, 0, 30, "THREE_D"});
+    until([](const auto& n) { return at(n, 59.9125, 10.7480) && !n.planning; });
+    CHECK(ask<NavigationAnswer>(NavReroute{}).reason == PLUGIN_OK);
+    const auto ahead = until([](const auto& n) { return !n.planning; }).distance_m;
+    car.set({true, 59.9125, 10.7480, 180, 30, "THREE_D"});
+    until([](const auto& n) { return n.heading == 180; });
+    CHECK(ask<NavigationAnswer>(NavReroute{}).reason == PLUGIN_OK);
+    const auto behind = until([](const auto& n) { return !n.planning; }).distance_m;
+    CHECK(behind != ahead);
+    std::printf("PASS PO-07 the way is left: a new one by itself, one alone; it begins where the car is heading (%u m, %u m)\n", ahead, behind);
+
     end();
     std::ifstream in(log);
     const std::string text{std::istreambuf_iterator<char>(in), {}};

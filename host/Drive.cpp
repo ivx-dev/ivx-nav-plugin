@@ -100,7 +100,7 @@ void Drive::ask(const QString& what, const QVariant& value) {
     else if (what == "preview") {
         for (const auto& way : m_ways) if (way.id == value.toString()) { setRunning(false); m_phase = "preview"; take(way); }
     } else if (what == "start" && m_phase == "preview") { m_phase = "guiding"; setRunning(true); }
-    else if (what == "stop") { m_phase = "browsing"; setRunning(false); }
+    else if (what == "stop" || (what == "drop" && m_phase == "preview")) { m_phase = "browsing"; setRunning(false); }
     emit routeChanged();
     emit changed();
 }
@@ -204,7 +204,7 @@ QVariantMap Drive::state() const {
         s["found"] = true;
         s["results"] = found;
     }
-    if (m_phase == "preview") s["preview"] = 1;
+    if (m_phase == "preview") s["offer"] = QVariantMap{{"number", 1}, {"destination", m_destination}, {"remaining_m", left}, {"remaining_s", s["remaining_s"]}};
     for (size_t i = 0; i < m_turns.size() && !there && m_phase == "guiding"; ++i) {
         const auto& t = m_turns[i];
         if (t.along <= m_at) continue;

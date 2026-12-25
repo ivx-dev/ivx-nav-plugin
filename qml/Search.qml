@@ -19,16 +19,16 @@ Rectangle {
     readonly property var kept: state.kept_places || []
     readonly property var rows: query !== "" ? (state.found ? state.results || [] : []) : kept
     readonly property bool history: query === "" && kept.some(p => !p.saved)
-    readonly property var preview: state.phase === "preview" ? state : null
+    readonly property var preview: state.offer || null       // also while another way is guided
     color: Theme.bg
     visible: opened
 
     function open() { query = ""; opened = true }
-    function close() { opened = false; if (preview) asked("stop", null) }
+    function close() { opened = false; if (preview) asked("drop", null) }
     function type(q) { query = q; asked("search", q) }
     // Start was pressed, and the presenter's word is awaited
     property bool started: false
-    onStateChanged: if (started && state.phase === "guiding") { started = false; opened = false }
+    onStateChanged: if (started && state.phase === "guiding" && !state.offer) { started = false; opened = false }
 
     // Nothing underneath also reacts to a press
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = true }
@@ -54,7 +54,7 @@ Rectangle {
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron-back"; size: 24; color: Theme.tx }
                 Label { anchors.verticalCenter: parent.verticalCenter; text: search.preview ? "Back" : "Cancel"; font.pixelSize: 19; font.weight: Font.Bold }
             }
-            TapHandler { id: cancelTap; onTapped: search.preview ? search.asked("stop", null) : search.close() }
+            TapHandler { id: cancelTap; onTapped: search.preview ? search.asked("drop", null) : search.close() }
         }
         Rectangle {
             id: field
@@ -126,7 +126,7 @@ Rectangle {
                 Label {
                     visible: search.wide
                     x: 22; anchors.verticalCenter: parent.verticalCenter
-                    text: search.preview ? "Route" : search.query !== "" ? "Results" : "Destinations"
+                    text: search.preview ? "Route" : search.state.problem ? Guide.problem(search.state.problem) : search.query !== "" ? "Results" : "Destinations"
                     font.pixelSize: 20; font.weight: Font.Bold
                 }
             }
@@ -197,13 +197,13 @@ Rectangle {
                 x: 22
                 width: parent.width - 44
                 spacing: 10
-                Label { objectName: "place"; width: parent.width; text: search.preview ? search.state.destination : ""; font.pixelSize: 26; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+                Label { objectName: "place"; width: parent.width; text: search.preview ? search.preview.destination : ""; font.pixelSize: 26; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
                 Row {
                     spacing: 14
-                    Num { id: min; objectName: "minutes"; text: Guide.minutes(search.state.remaining_s); font.pixelSize: 40; font.weight: Font.Bold }
-                    Num { anchors.baseline: min.baseline; text: Guide.distance(search.state.remaining_m); color: Theme.tx2; font.pixelSize: 18 }
+                    Num { id: min; objectName: "minutes"; text: Guide.minutes(search.preview ? search.preview.remaining_s : undefined); font.pixelSize: 40; font.weight: Font.Bold }
+                    Num { anchors.baseline: min.baseline; text: Guide.distance(search.preview ? search.preview.remaining_m : undefined); color: Theme.tx2; font.pixelSize: 18 }
                 }
-                Label { text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.state.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
+                Label { text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.preview.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
             }
             // To save the place, and to forget it
             Row {
@@ -220,8 +220,8 @@ Rectangle {
                     Icon { anchors.centerIn: parent; name: it.icon; size: 22; color: it.ink }
                     TapHandler { onTapped: it.tapped() }
                 }
-                Do { objectName: "forget"; visible: !!search.state.kept; icon: "trash-outline"; onTapped: search.asked("forget", search.state.kept) }
-                Do { objectName: "save"; icon: search.state.saved ? "star" : "star-outline"; ink: search.state.saved ? Theme.acc : Theme.tx2; onTapped: search.asked("keep", !search.state.saved) }
+                Do { objectName: "forget"; visible: !!search.preview && !!search.preview.kept; icon: "trash-outline"; onTapped: search.asked("forget", search.preview.kept) }
+                Do { objectName: "save"; readonly property bool on: !!search.preview && search.preview.saved === true; icon: on ? "star" : "star-outline"; ink: on ? Theme.acc : Theme.tx2; onTapped: search.asked("keep", !on) }
             }
             Rectangle {
                 objectName: "start"
@@ -235,7 +235,7 @@ Rectangle {
                     Icon { name: "navigate"; color: Theme.onAcc; size: 22; anchors.verticalCenter: parent.verticalCenter }
                     Label { text: "Start"; color: Theme.onAcc; font.pixelSize: 19; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
                 }
-                TapHandler { onTapped: { search.started = true; search.asked("start", search.state.preview) } }
+                TapHandler { onTapped: { search.started = true; search.asked("start", search.preview.number) } }
             }
         }
     }

@@ -187,6 +187,8 @@ int main(int argc, char** argv) {
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavRouteAsk, NavRoutePart>(
             navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavDrop, NavigationAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavPlacesAsk, NavPlaces>(
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavKeep, NavigationAnswer>(

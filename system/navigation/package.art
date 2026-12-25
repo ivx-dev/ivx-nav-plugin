@@ -69,6 +69,14 @@ message NavPrompt {
     string words [max_size:96]
     uint32 in_m
 }
+message NavOffer {                          // a way to look at: the preview, also while another is guided
+    uint32 number                           // to start; 0: none
+    string destination_name [max_size:48]
+    uint32 distance_m
+    uint32 duration_s
+    string kept [max_size:32]               // as the state's own, of this destination
+    bool saved
+}
 message NavigationState {
     PluginStamp stamp
     NavPhase phase
@@ -102,6 +110,7 @@ message NavigationState {
     uint32 places                           // of the kept places (Places); one more at each change of them
     string kept [max_size:32]               // which of them the destination is; empty: none
     bool saved                              // and by a person's own wish: it stays
+    NavOffer offer
     bool parked                             // known to be; false also when it is not known: nothing may ask for typing
 }
 message NavCar { bool parked  uint32 lasts_ms }                    // the car's state; after it, not known
@@ -118,7 +127,7 @@ message NavigationNow { }
 message NavKept { NavPlace place  bool saved }
 message NavPlacesAsk { }
 message NavPlaces { uint32 places  repeated NavKept kept [max_count:24] }
-message NavKeep { bool saved }              // the destination: of the preview, or of what is guided
+message NavKeep { bool saved }              // the destination: of the offer, else of what is guided
 message NavForget { string place [max_size:32]  bool history }      // this one; or all that nobody saved
 message NavSearch { string query [max_size:48] }
 message NavSearchDone { uint32 query }      // the search provider's completion: a stand-in's, by the test
@@ -126,6 +135,7 @@ message NavPreviewAsk { string place [max_size:32] }                // of the cu
 message NavStart { uint32 preview }
 message NavReroute { }                      // from the fix now to the same destination
 message NavStop { }
+message NavDrop { }                         // the offer alone; what is guided goes on
 message NavPromptNext { }                   // the audio side, when navigation's prompt has the focus
 message NavPromptAnswer { PluginReason reason  NavPrompt prompt }   // PLUGIN_NO_SUCH: none that is still true
 message NavRemote { bool on  uint32 lasts_ms }                     // a remote display (a phone, a cluster) and how long its cue holds
@@ -136,6 +146,7 @@ interface clientServer   NavigationControl {
     operation Now(in request: NavigationNow) returns NavigationState            // reads
     operation PromptNext(in request: NavPromptNext) returns NavPromptAnswer     // reads, and a prompt given is given once
     operation Route(in request: NavRouteAsk) returns NavRoutePart               // reads
+    operation Drop(in request: NavDrop) returns NavigationAnswer
     operation Places(in request: NavPlacesAsk) returns NavPlaces                // reads
     operation Keep(in request: NavKeep) returns NavigationAnswer
     operation Forget(in request: NavForget) returns NavigationAnswer

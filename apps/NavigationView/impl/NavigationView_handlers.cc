@@ -107,6 +107,9 @@ QVariantMap NavigationInView::map(const State& s) {
         m["longitude"] = s.longitude;
         if (s.heading >= 0) m["heading"] = s.heading;
     }
+    if (s.has_offer && s.offer.number)
+        m["offer"] = QVariantMap{{"number", s.offer.number}, {"destination", QString::fromUtf8(s.offer.destination_name)}, {"remaining_m", s.offer.distance_m},
+                                 {"remaining_s", s.offer.duration_s}, {"kept", QString::fromUtf8(s.offer.kept)}, {"saved", s.offer.saved}};
     if (s.problem == NAV_NO_ROUTE) m["problem"] = "no_route";
     if (s.problem == NAV_NO_ROUTING) m["problem"] = "no_routing";
     if (s.maps[0]) m["style"] = "file://" + QString::fromUtf8(s.maps) + "/share/styles/night/style.json";
@@ -146,6 +149,7 @@ std::optional<QVariantMap> NavigationInView::act(Ref& plugin, const ivx::ViewCal
         }
         return QVariantMap{{"done", true}, {"places", all}};
     }
+    if (call.operation == "drop") return asked(plugin, NavDrop{}, tell);
     if (call.operation == "keep") {
         NavKeep m{};
         m.saved = call.arguments["saved"].toBool();

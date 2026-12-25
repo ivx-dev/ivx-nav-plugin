@@ -53,14 +53,15 @@ class Valhalla : public Router {
 public:
     explicit Valhalla(std::string maps) : m_maps(std::move(maps)) {}
 
-    Planned plan(Point from, const system_navigation_NavPlace& to, const std::function<bool()>& given_up) override {
+    Planned plan(Point from, int heading, const system_navigation_NavPlace& to, const std::function<bool()>& given_up) override {
         Planned planned;
         try {
             open();
-            char asked[400];
-            std::snprintf(asked, sizeof asked, R"({"locations":[{"lat":%.7f,"lon":%.7f},{"lat":%.7f,"lon":%.7f}],"costing":"auto","units":"kilometers",)"
+            char asked[480], driving[64] = "";
+            if (heading >= 0) std::snprintf(driving, sizeof driving, R"(,"heading":%d,"heading_tolerance":60)", heading % 360);
+            std::snprintf(asked, sizeof asked, R"({"locations":[{"lat":%.7f,"lon":%.7f%s},{"lat":%.7f,"lon":%.7f}],"costing":"auto","units":"kilometers",)"
                                                R"("directions_type":"maneuvers","language":"en-US"})",
-                          from.latitude, from.longitude, to.latitude, to.longitude);
+                          from.latitude, from.longitude, driving, to.latitude, to.longitude);
             const std::function<void()> interrupt = [&] { if (given_up()) throw GivenUp{}; };
             valhalla::Api api;
             m_actor->route(asked, &interrupt, &api);

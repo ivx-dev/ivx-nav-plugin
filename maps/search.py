@@ -30,9 +30,27 @@ def words(text):
     return re.findall(r"[^\W_]+", fold(text))
 
 
-class Reader(osmium.SimpleHandler):
+def wanted(tags):                                     # of a relation: a thing, no line of a bus and no county
+    return tags.get("type") not in ("route", "route_master", "restriction", "network", "associatedStreet", "street") and any(k in tags for k in KEYS)
+
+
+class Members(osmium.SimpleHandler):
+    """A castle of several outlines is a relation, which has no place of its own: its members have."""
     def __init__(self):
         super().__init__()
+        self.of = {}                                  # "n" or "w" and number: the relations it is in
+
+    def relation(self, r):
+        if wanted(r.tags):
+            for m in r.members:
+                if m.type in "nw" and m.role != "inner":
+                    self.of.setdefault((m.type, m.ref), []).append(r.id)
+
+
+class Reader(osmium.SimpleHandler):
+    def __init__(self, members):
+        super().__init__()
+        self.members, self.at = members, {}           # of each relation: where its members are
         self.towns, self.things, self.streets = [], [], {}
 
     def take(self, tags, lat, lon):
@@ -48,13 +66,25 @@ class Reader(osmium.SimpleHandler):
         elif kind or name and any(k in tags for k in KEYS):
             self.things.append((name or tags.get("brand") or tags.get("operator"), other, kind, lat, lon))
 
+    def within(self, kind, number, lat, lon):
+        for r in self.members.get((kind, number), ()):
+            self.at.setdefault(r, []).append((lat, lon))
+
+    def relation(self, r):
+        at = self.at.get(r.id)
+        if at and wanted(r.tags):
+            lat, lon = (sum(v) / len(at) for v in zip(*at))
+            self.take({t.k: t.v for t in r.tags if t.k not in ("place", "highway")}, *min(at, key=lambda p: (p[0] - lat) ** 2 + (p[1] - lon) ** 2))
+
     def node(self, n):
+        self.within("n", n.id, n.location.lat, n.location.lon)
         if n.tags:
             self.take(n.tags, n.location.lat, n.location.lon)
 
     def way(self, w):
         try:
             at = w.nodes[len(w.nodes) // 2].location
+            self.within("w", w.id, at.lat, at.lon)
             self.take(w.tags, at.lat, at.lon)
         except osmium.InvalidLocationError:
             pass
@@ -87,8 +117,10 @@ def cell(lat, lon):                                    # a tenth of a degree
 start = time.time()
 with tempfile.TemporaryDirectory(dir=pathlib.Path(sys.argv[2]).resolve().parent) as tmp:
     named = tmp + "/named.osm.pbf"
-    subprocess.run(["osmium", "tags-filter", "--no-progress", "-o", named, sys.argv[1], "nw/name", *("nw/" + k["tag"] for k in KINDS.values())], check=True)
-    read = Reader()
+    subprocess.run(["osmium", "tags-filter", "--no-progress", "-o", named, sys.argv[1], "nwr/name", *("nwr/" + k["tag"] for k in KINDS.values())], check=True)
+    members = Members()
+    members.apply_file(named)
+    read = Reader(members.of)
     read.apply_file(named, locations=True)
 print(f"read in {time.time() - start:.0f} s: {len(read.towns)} towns and parts, {len(read.things)} things, {len(read.streets)} names of streets", flush=True)
 

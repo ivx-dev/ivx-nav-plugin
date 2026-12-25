@@ -12,6 +12,8 @@ system_navigation.NavPlace.name   max_size:48
 system_navigation.NavPlace.where   max_size:48
 system_navigation.NavManoeuvre.road   max_size:48
 system_navigation.NavPrompt.words   max_size:96
+system_navigation.NavOffer.destination_name   max_size:48
+system_navigation.NavOffer.kept   max_size:32
 system_navigation.NavigationState.searched   max_size:48
 system_navigation.NavigationState.results   max_count:5
 system_navigation.NavigationState.destination   max_size:32

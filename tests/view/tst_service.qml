@@ -116,6 +116,21 @@ TestCase {
         pane.place.search.close()
         verify(findChild(pane, "close").visible)
     }
+    function test_another_destination_while_guided() {
+        const pane = made(panes, guiding), calls = pane.model.calls
+        pane.place.search.open()
+        pane.model.state = Object.assign({}, guiding, { offer: { number: 7, destination: "Hill Bakery", remaining_m: 2100, remaining_s: 300, kept: "", saved: false } })
+        waitForRendering(pane)
+        compare(findChild(pane, "place").text, "Hill Bakery")
+        compare(findChild(pane, "minutes").text, "5 min")
+        mouseClick(findChild(pane, "cancel"))                             // back: the offer goes, the guidance stays
+        compare(calls[calls.length - 1][0], "drop")
+        mouseClick(findChild(pane, "start"))
+        compare(calls[calls.length - 1][0], "start"); compare(calls[calls.length - 1][1].number, 7)
+        verify(pane.place.search.opened)                                  // until the presenter's word
+        pane.model.state = Object.assign({}, guiding, { way: 7, destination: "Hill Bakery" })
+        verify(!pane.place.search.opened)
+    }
     function test_kept_places() {
         const pane = made(panes, { phase: "browsing", fix: "valid", latitude: 45.65, longitude: 25.6, maps: true, places: 1 }), calls = pane.model.calls
         compare(calls.length, 1); compare(calls[0][0], "places")
@@ -130,7 +145,7 @@ TestCase {
         const all = findChild(pane, "forgetHistory")
         mouseClick(all); compare(calls.length, 2)                         // the first tap only asks
         mouseClick(all); compare(calls[2][0], "forget"); compare(calls[2][1].history, true)
-        pane.model.state = { phase: "preview", preview: 5, fix: "valid", way: 0, destination: "Old Library", maps: true, places: 1, kept: "k2", saved: false }
+        pane.model.state = { phase: "preview", preview: 5, fix: "valid", way: 0, maps: true, places: 1, offer: { number: 5, destination: "Old Library", kept: "k2", saved: false } }
         waitForRendering(pane)                                            // the two buttons side by side
         mouseClick(findChild(pane, "save"))
         compare(calls[3][0], "keep"); compare(calls[3][1].saved, true)

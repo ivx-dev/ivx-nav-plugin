@@ -75,6 +75,15 @@ message NavPrompt {
     uint32 in_m = 5;
 }
 
+message NavOffer {
+    uint32 number = 1;
+    string destination_name = 2;
+    uint32 distance_m = 3;
+    uint32 duration_s = 4;
+    string kept = 5;
+    bool saved = 6;
+}
+
 message NavigationState {
     system_ivx_plugin.PluginStamp stamp = 1;
     NavPhase phase = 2;
@@ -108,7 +117,8 @@ message NavigationState {
     uint32 places = 30;
     string kept = 31;
     bool saved = 32;
-    bool parked = 33;
+    NavOffer offer = 33;
+    bool parked = 34;
 }
 
 message NavCar {
@@ -176,6 +186,10 @@ message NavReroute {
 }
 
 message NavStop {
+    // empty body
+}
+
+message NavDrop {
     // empty body
 }
 

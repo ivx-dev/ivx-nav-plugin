@@ -8,6 +8,10 @@
 
 namespace system_navigation {
 
+// A place as one line, and back; its id is of where it is. False: it is none.
+std::string written(const system_navigation_NavPlace& place);
+bool read(const std::string& line, system_navigation_NavPlace& place);
+
 class KeptPlaces {
 public:
     static constexpr size_t Most = 12;                               // of each kind

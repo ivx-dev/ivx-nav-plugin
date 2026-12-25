@@ -33,8 +33,9 @@ struct Planned {
 
 struct Router {
     virtual ~Router() = default;
+    // `heading`: where the car is driving to, degrees from north, so that the way does not begin with a turn back; -1: it stands.
     // `given_up` is asked now and then: true, and the answer is not wanted any more.
-    virtual Planned plan(Point from, const system_navigation_NavPlace& to, const std::function<bool()>& given_up) = 0;
+    virtual Planned plan(Point from, int heading, const system_navigation_NavPlace& to, const std::function<bool()>& given_up) = 0;
 };
 // Valhalla on the bundle's tiles (MAPS/valhalla/). Opens nothing before the first way.
 std::unique_ptr<Router> valhallaRouter(const std::string& maps);

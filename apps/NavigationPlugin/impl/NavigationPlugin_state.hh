@@ -2,6 +2,7 @@
 
 #include "Attach.h"
 #include "Broker.h"
+#include "Kept.h"
 #include "impl/Places.hh"
 #include "impl/Router.hh"
 #include "impl/Search.hh"
@@ -11,6 +12,7 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -49,7 +51,7 @@ struct NavigationPluginState {
     uint32_t routes = 0;
     Route preview, route;
     // The way that is being worked out, or was last and could not be. Without a planner: the tests' two straight legs.
-    struct Trip { Point from; system_navigation_NavPlace to; };
+    struct Trip { Point from; int heading; system_navigation_NavPlace to; };
     std::unique_ptr<Worker<Trip, Planned>> planner;
     std::string version, maps;                         // the bundle; its folder where a map to draw is in it
     uint32_t ticket = 0;
@@ -57,6 +59,12 @@ struct NavigationPluginState {
     system_navigation_NavPlace asked{};
     system_navigation_NavProblem problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
     bool guiding = false, arrived = false;
+    // Beside the way: since when, and from where the last one was asked for.
+    std::optional<Clock::time_point> beside;
+    Point plannedFrom;
+    // What goes on after a crash: the destination, and here what the process before was guiding to, until there is a fix.
+    std::unique_ptr<ivx::plugin::Kept> goesOn;
+    std::optional<system_navigation_NavPlace> resume;
     uint32_t routeRevision = 0, travelled = 0;
     std::vector<Waiting> prompts;
     std::set<std::pair<uint32_t, uint32_t>> prompted;  // route revision, manoeuvre

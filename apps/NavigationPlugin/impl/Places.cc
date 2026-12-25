@@ -29,24 +29,35 @@ std::string line(std::string s) {  // of one line and one field
 
 }  // namespace
 
+std::string written(const system_navigation_NavPlace& p) {
+    char at[64];
+    std::snprintf(at, sizeof at, "%.7f\t%.7f\t", p.latitude, p.longitude);
+    return at + line(p.name) + "\t" + line(p.where);
+}
+
+bool read(const std::string& text, system_navigation_NavPlace& p) {
+    std::istringstream fields(text);
+    std::string latitude, longitude, name, where;
+    if (!std::getline(fields, latitude, '\t') || !std::getline(fields, longitude, '\t') || !std::getline(fields, name, '\t')) return false;
+    std::getline(fields, where);
+    p = {};
+    char *a = nullptr, *b = nullptr;
+    p.latitude = std::strtod(latitude.c_str(), &a), p.longitude = std::strtod(longitude.c_str(), &b);
+    if (latitude.empty() || longitude.empty() || *a || *b || !(std::abs(p.latitude) <= 90) || !(std::abs(p.longitude) <= 180)) return false;
+    return put(p.id, idOf(p.latitude, p.longitude)) && put(p.name, name) && put(p.where, where);
+}
+
 KeptPlaces::KeptPlaces(std::string file) : m_file(std::move(file)) {
     std::ifstream in(m_file);
     if (!in) return;
     bool good = true;
     for (std::string text; good && std::getline(in, text);) {
-        std::istringstream fields(text);
-        std::string kind, latitude, longitude, name, where;
-        good = !in.eof() && std::getline(fields, kind, '\t') && std::getline(fields, latitude, '\t') && std::getline(fields, longitude, '\t') &&
-               std::getline(fields, name, '\t') && (kind == "saved" || kind == "went");
-        std::getline(fields, where);
+        const auto tab = text.find('\t');
+        const std::string kind = text.substr(0, tab);
         Kept one{};
         one.saved = kind == "saved";
-        char *a = nullptr, *b = nullptr;
-        one.place.latitude = std::strtod(latitude.c_str(), &a), one.place.longitude = std::strtod(longitude.c_str(), &b);
-        good = good && !latitude.empty() && !longitude.empty() && !*a && !*b && std::abs(one.place.latitude) <= 90 && std::abs(one.place.longitude) <= 180 &&
-               ::system_navigation::put(one.place.name, name) && ::system_navigation::put(one.place.where, where);
+        good = !in.eof() && tab != text.npos && (one.saved || kind == "went") && read(text.substr(tab + 1), one.place);
         if (!good) break;
-        ::system_navigation::put(one.place.id, idOf(one.place.latitude, one.place.longitude));
         if (size_t(std::count_if(m_all.begin(), m_all.end(), [&](const Kept& k) { return k.saved == one.saved; })) < Most) m_all.push_back(one);
     }
     std::stable_partition(m_all.begin(), m_all.end(), [](const Kept& k) { return k.saved; });
@@ -100,11 +111,7 @@ bool KeptPlaces::forgetHistory() {
 // Whole or not at all, also when the power goes.
 void KeptPlaces::write() {
     std::string text;
-    for (const auto& k : m_all) {
-        char at[64];
-        std::snprintf(at, sizeof at, "%.7f\t%.7f\t", k.place.latitude, k.place.longitude);
-        text += (k.saved ? "saved\t" : "went\t") + (at + line(k.place.name)) + "\t" + line(k.place.where) + "\n";
-    }
+    for (const auto& k : m_all) text += (k.saved ? "saved\t" : "went\t") + ::system_navigation::written(k.place) + "\n";
     const std::string next = m_file + ".new";
     const int fd = ::open(next.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     m_written = fd >= 0 && ::write(fd, text.data(), text.size()) == ssize_t(text.size()) && ::fsync(fd) == 0;
