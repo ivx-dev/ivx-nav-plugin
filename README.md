@@ -74,6 +74,11 @@ The service is offline and opens no network:
   would, later, and is taken only for the current question;
 - the prompt: made 200 m before a manoeuvre, lasting 10 s.
 
+**Everything is on the unit for Germany and Romania, the map's picture too** (the owner, 25 December 2026: Germany and
+Romania; the network is allowed and not asked for). The local way was the easier one, already gone for Andorra. The map's
+picture over the network, with a cache, stays open for what lies outside the two; the gate (`view/Files.cpp`) would then
+let one named host through. Routes and search stay on the unit in any case: the exact from and to never leave the car.
+
 ## The owner's six choices: the defaults taken until he answers (his to change)
 
 Where the service needs an answer it takes the one of the page of choices' "what I do now" (ivx s-fd30baf8,
