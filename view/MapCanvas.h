@@ -1,7 +1,5 @@
 // The map in a Qt Quick scene: MapLibre Native draws into a texture. It draws what it is told and decides nothing.
 #pragma once
-#include "Provider.h"
-
 #include <QElapsedTimer>
 #include <QMapLibre/Map>
 #include <QQuickItem>
@@ -25,8 +23,7 @@ class MapCanvas : public QQuickItem {
     Q_PROPERTY(QColor routeColor MEMBER m_routeColor NOTIFY routeColorChanged)
     Q_PROPERTY(QColor routeEdge MEMBER m_routeEdge NOTIFY routeColorChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY loadedChanged)
-    // Why there is no map: "" while there is or may be one, "key" (none is placed), or `fault` of Provider.h.
-    Q_PROPERTY(QString fault READ fault NOTIFY loadedChanged)
+    Q_PROPERTY(bool failed READ failed NOTIFY loadedChanged)  // the style could not be read
     Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
     Q_PROPERTY(QPointF vehicle READ vehicle NOTIFY viewChanged)      // on the item
     Q_PROPERTY(double vehicleAngle READ vehicleAngle NOTIFY viewChanged)
@@ -34,9 +31,6 @@ class MapCanvas : public QQuickItem {
 public:
     explicit MapCanvas(QQuickItem* parent = nullptr);
     ~MapCanvas() override;
-
-    // Of every map made after it.
-    static void setProviderToken(const QString& token);
 
     void setStyle(const QString& style);
     void setFix(const QVariant& fix);
@@ -46,7 +40,7 @@ public:
     void setPitch(double pitch);
     void setAnchor(QPointF anchor);
     bool loaded() const { return m_loaded; }
-    QString fault() const { return m_fault; }
+    bool failed() const { return m_failed; }
     bool moving() const { return m_moving; }
     QPointF vehicle() const;
     double vehicleAngle() const { return m_shown.heading - bearing(); }
@@ -85,13 +79,13 @@ private:
     void move(bool on);
 
     std::shared_ptr<QMapLibre::Map> m_map;
-    QString m_style, m_fault;
+    QString m_style;
     QVariant m_fix;
     QVariantList m_route;
     QPointF m_anchor{0.5, 0.5};
     QColor m_routeColor{"#d97757"}, m_routeEdge{"#14100e"};
     double m_zoom = 15, m_pitch = 0;
-    bool m_follow = true, m_loaded = false, m_styled = false, m_moving = false, m_placed = false;
+    bool m_follow = true, m_loaded = false, m_failed = false, m_styled = false, m_moving = false, m_placed = false;
     Place m_from, m_to, m_shown;
     QElapsedTimer m_since;
     qint64 m_span = 0;

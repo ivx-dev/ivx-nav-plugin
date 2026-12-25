@@ -1,5 +1,7 @@
 #include "MapCanvas.h"
 
+#include "Files.h"
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,7 +15,6 @@
 namespace navigation {
 namespace {
 
-QString s_token;
 constexpr int Least = 64;               // pixels: the library draws nothing smaller
 constexpr double Jump = 300;            // metres: further than this is another place and not a movement
 constexpr qint64 LongestSpan = 1500;    // ms: a fix that comes later than this is not waited for
@@ -71,8 +72,6 @@ private:
 MapCanvas::MapCanvas(QQuickItem* parent) : QQuickItem(parent) { setFlag(ItemHasContents); }
 MapCanvas::~MapCanvas() = default;
 
-void MapCanvas::setProviderToken(const QString& token) { s_token = token; }
-
 void MapCanvas::componentComplete() {
     QQuickItem::componentComplete();
     make();
@@ -86,22 +85,16 @@ void MapCanvas::itemChange(ItemChange change, const ItemChangeData& data) {
 // Once it has a style, a size and a window.
 void MapCanvas::make() {
     if (m_map || m_style.isEmpty() || !isComponentComplete() || !window() || width() < 1 || height() < 1) return;
-    const Provider provider{m_style, s_token};
-    if (provider.mapbox() && provider.token.isEmpty()) {
-        m_fault = "key";
-        emit loadedChanged();
-        return;
-    }
     const QSize size = QSizeF(width(), height()).toSize().expandedTo({Least, Least});
     // The scene's node may hold it last, on the render thread: it ends where it was made.
-    m_map = {new QMapLibre::Map(nullptr, settings(provider), size, window()->effectiveDevicePixelRatio()),
+    m_map = {new QMapLibre::Map(nullptr, settings(), size, window()->effectiveDevicePixelRatio()),
              [](QMapLibre::Map* map) { map->deleteLater(); }};
     m_map->setConnectionEstablished();
     connect(m_map.get(), &QMapLibre::Map::needsRendering, this, &QQuickItem::update);
     connect(m_map.get(), &QMapLibre::Map::mapChanged, this, &MapCanvas::onChange);
     connect(m_map.get(), &QMapLibre::Map::mapLoadingFailed, this, [this](auto, const QString& why) {
-        qWarning("the map: %s", qPrintable(clean(why)));
-        m_fault = navigation::fault(why);
+        qWarning("the map: %s", qPrintable(why));
+        m_failed = true;
         emit loadedChanged();
     });
     if (m_style.startsWith('{')) m_map->setStyleJson(m_style);
@@ -113,10 +106,9 @@ void MapCanvas::setStyle(const QString& style) {
     if (style == m_style) return;
     m_style = style;
     emit styleChanged();
-    m_loaded = m_styled = false;
-    m_fault.clear();
+    m_loaded = m_failed = m_styled = false;
     emit loadedChanged();
-    m_map.reset();  // another style may be another provider's, and the settings are its own
+    m_map.reset();
     make();
     update();
 }
@@ -128,7 +120,7 @@ void MapCanvas::onChange(QMapLibre::Map::MapChange change) {
         drawRoute();
     } else if (change == Map::MapChangeDidFinishLoadingMap && !m_loaded) {
         m_loaded = true;
-        m_fault.clear();
+        m_failed = false;
         emit loadedChanged();
     }
     update();

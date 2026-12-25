@@ -9,7 +9,6 @@ Item {
     property alias canvas: canvas
     property alias follow: canvas.follow
     property point anchor: Qt.point(0.5, 0.72)
-    property bool mapbox: style.startsWith("mapbox://")
     clip: true
 
     Rectangle { anchors.fill: parent; color: Autumn.ground }
@@ -53,25 +52,8 @@ Item {
         objectName: "fault"
         anchors.centerIn: parent
         width: parent.width - 40; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-        visible: canvas.fault !== "" && !canvas.loaded
-        text: ({ key: "The map has no key yet", network: "The map's provider cannot be reached", refused: "The map's provider refused the map",
-                 limit: "The map has reached its limit of requests", style: "The map cannot be read" })[canvas.fault] || ""
+        visible: canvas.failed && !canvas.loaded
+        text: "The map cannot be read"
         color: Autumn.second; font.pixelSize: 18
-    }
-    // What Mapbox's terms want on every map of theirs (README.md): the wordmark as it is, and the words.
-    Image {
-        objectName: "wordmark"
-        visible: map.mapbox
-        anchors { left: parent.left; bottom: parent.bottom; margins: 4 }
-        source: "qrc:/qt/qml/NavigationView/assets/mapbox.svg"
-        sourceSize: Qt.size(80, 20)          // its own shape
-    }
-    Text {
-        objectName: "marks"
-        visible: map.mapbox
-        anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
-        text: "© Mapbox  © OpenStreetMap  Improve this map"
-        color: Autumn.lit; style: Text.Outline; styleColor: Autumn.ground
-        font.pixelSize: 11
     }
 }

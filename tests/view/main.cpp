@@ -1,5 +1,6 @@
-// The view's tests: tst_*.qml with a finger, offline; and what may leave the machine.
+// The view's tests: tst_*.qml with a finger, offline.
 #include "Drive.h"
+#include "Files.h"
 #include "MapCanvas.h"
 #include "Town.h"
 
@@ -13,13 +14,10 @@ class Bench : public QObject {
 public:
     Q_INVOKABLE QString town() const { return town::style(); }
     Q_INVOKABLE QObject* drive() { return new Drive(this); }
-    Q_INVOKABLE int refused() const { return navigation::refused(); }
-    Q_INVOKABLE int requests() const { return navigation::requests(); }
-    Q_INVOKABLE QString fault(const QString& said) const { return navigation::fault(said); }
-    Q_INVOKABLE QString clean(const QString& s) const { return navigation::clean(s); }
-    // What the map's library may fetch with this style and token: the address as it is, or a host that does not exist.
-    Q_INVOKABLE QString through(const QString& style, const QString& token, const QString& address) const {
-        return QString::fromStdString(navigation::settings({style, token}).resourceTransform()(address.toStdString()));
+    Q_INVOKABLE int held() const { return navigation::held(); }
+    // What the map's library makes of this address.
+    Q_INVOKABLE QString through(const QString& address) const {
+        return QString::fromStdString(navigation::settings().resourceTransform()(address.toStdString()));
     }
 };
 

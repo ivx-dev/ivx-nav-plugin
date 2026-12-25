@@ -1,12 +1,11 @@
 // The host application: the view on the build machine, outside any image, with a stand-in shell and a played drive.
-// --seconds measures: the frames while the map follows the drive, memory, the time to the first map, what was asked of
-// the network. --grab saves the picture at its end.
+// --seconds measures: the frames while the map follows the drive, memory, the time to the first map. --grab saves the picture at its end.
 #include "Drive.h"
+#include "Files.h"
 #include "MapCanvas.h"
 #include "Town.h"
 
 #include <QCommandLineParser>
-#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
@@ -37,7 +36,6 @@ double part(std::vector<double> all, double p) {
 int main(int argc, char** argv) {
     QElapsedTimer begun;
     begun.start();
-    navigation::quiet();
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     QGuiApplication app(argc, argv);
     QCommandLineParser args;
@@ -45,8 +43,7 @@ int main(int argc, char** argv) {
     args.addOptions({{"view", "pane, full or card", "name", "pane"},
                      {"width", "of the place: 455, 640, 910, 1280 in the pane, 439, 894 in the middle", "px", "1280"},
                      {"height", "of it: 400 in the pane, 326 in the middle, 56 for the card", "px", "400"},
-                     {"map", "town (invented, no network), day, or a style's address; mapbox: Mapbox's navigation at night", "name", "town"},
-                     {"token", "the file with Mapbox's token, outside the repository", "file", QDir::homePath() + "/.config/ivx/mapbox-token"},
+                     {"map", "town (invented), day, or the address of a style's file", "name", "town"},
                      {"at", "where the drive begins", "m", "0"}, {"speed", "metres a second", "m/s", "13.9"},
                      {"rate", "positions a second", "n", "10"}, {"still", "do not drive"}, {"lost", "the position is lost"},
                      {"overview", "the whole way"}, {"grab", "save a picture and end", "file"}, {"seconds", "measure so long and end", "s"}});
@@ -54,12 +51,6 @@ int main(int argc, char** argv) {
 
     QString style = args.value("map");
     if (style == "town" || style == "day") style = town::style(style == "town");
-    if (style == "mapbox") style = "mapbox://styles/mapbox/navigation-night-v1";
-    if (style.startsWith("mapbox://")) {
-        const QString token = navigation::token(args.value("token"));
-        if (token.isEmpty()) std::fprintf(stderr, "no token in %s: Mapbox's map needs one, --map town does not\n", qPrintable(args.value("token")));
-        navigation::MapCanvas::setProviderToken(token);
-    }
 
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
@@ -101,10 +92,10 @@ int main(int argc, char** argv) {
                 const QImage picture = args.isSet("grab") ? window->grabWindow() : QImage();
                 std::printf("%dx%d: first map %lld ms; %zu frames in %.1f s; between frames p50 %.1f, p95 %.1f, p99 %.1f, most %.1f ms; "
                             "scene and map p50 %.1f, p95 %.1f, most %.1f ms; %.0f %% of one core; memory %.0f MiB Pss, %.0f MiB Rss; "
-                            "network: %d asked, %d held back\n",
+                            "%d addresses held back\n",
                             window->width(), window->height(), static_cast<long long>(first), between.size(), length / 1000.0, part(between, .5), part(between, .95),
                             part(between, .99), part(between, 1), part(work, .5), part(work, .95), part(work, 1), load, memory("Pss:"), memory("Rss:"),
-                            navigation::requests(), navigation::refused());
+                            navigation::held());
                 std::fflush(stdout);
                 QCoreApplication::exit(!args.isSet("grab") || picture.save(args.value("grab")) ? 0 : 1);
             });
@@ -113,7 +104,7 @@ int main(int argc, char** argv) {
     if (!map) measure();
     else {
         const auto look = [&, map, measure] {
-            if (first >= 0 || (!map->loaded() && map->fault().isEmpty())) return;
+            if (first >= 0 || (!map->loaded() && !map->failed())) return;
             first = begun.elapsed();  // or the time to say why there is none
             measure();
         };

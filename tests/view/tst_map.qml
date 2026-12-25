@@ -14,7 +14,7 @@ TestCase {
     Pane { id: pane; width: 910; height: 400; state: test.drive.state; route: test.drive.route; style: "" }
 
     function initTestCase() {
-        asked = bench.requests() + bench.refused()
+        asked = bench.held()
         pane.style = bench.town()
         tryCompare(pane.map.canvas, "loaded", true, 10000)
     }
@@ -66,6 +66,6 @@ TestCase {
     function test_nothing_is_asked_of_the_network() { 
         drive.metres = 2000
         tryCompare(pane.map.canvas, "moving", false, 3000)
-        compare(bench.requests() + bench.refused(), asked)
+        compare(bench.held(), asked)
     }
 }
