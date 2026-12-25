@@ -6,9 +6,9 @@ import NavigationView
 TestCase {
     name: "Held"
     when: windowShown
-    width: 455; height: 400
+    width: 910; height: 400
     visible: true
-    Panel { id: panel; width: 455; height: 400; state: ({ phase: "browsing", fix: "none" }); style: "" }
+    Panel { id: panel; width: 910; height: 400; state: ({ phase: "browsing", fix: "none" }); style: "" }
     function test_held() {
         const before = bench.held()
         panel.style = "https://example.org/style.json"

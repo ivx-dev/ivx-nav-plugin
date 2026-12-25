@@ -25,7 +25,7 @@ TestCase {
         tryCompare(pane.map.canvas, "moving", false, 3000)
     }
     function settled() { tryCompare(pane.map.canvas, "moving", false, 3000); wait(450) }        // and its movements ended
-    function test_vehicle_stands_at_its_anchor_data() { return [{ tag: "455", w: 455 }, { tag: "640", w: 640 }, { tag: "910", w: 910 }] }
+    function test_vehicle_stands_at_its_anchor_data() { return [{ tag: "640", w: 640 }, { tag: "910", w: 910 }, { tag: "1280", w: 1280 }] }
     function test_vehicle_stands_at_its_anchor(row) {
         pane.width = row.w
         drive.metres = 700
@@ -75,6 +75,21 @@ TestCase {
         drive.metres = 900
         compare(drive.state.latitude, before)
         compare(findChild(pane, "distance").text, "No position")
+    }
+    function test_narrower_and_wider() {
+        drive.metres = 600
+        mouseClick(findChild(pane, "view")); mouseClick(findChild(pane, "closer"))
+        const level = pane.map.level, said = findChild(pane, "distance").text
+        pane.width = 455
+        verify(pane.map === null)
+        compare(findChild(pane, "distance").text, said)         // the same drive
+        drive.metres = 700
+        pane.width = 910
+        tryCompare(pane.map.canvas, "loaded", true, 10000)
+        compare(pane.map.level, level); verify(pane.map.threeD)  // looked at as before
+        settled()
+        fuzzyCompare(pane.map.canvas.vehicle.x, 455, 2)
+        mouseClick(findChild(pane, "view")); mouseClick(findChild(pane, "farther"))
     }
     function test_nothing_is_asked_of_the_network() { 
         drive.metres = 2000

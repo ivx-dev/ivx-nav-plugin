@@ -27,7 +27,7 @@ Item {
         objectName: "road"
         anchors { left: far.right; leftMargin: far.text ? 10 : 0; right: left.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
         elide: Text.ElideRight
-        text: card.guiding ? (card.state.next ? card.state.next.road : "") : card.state.phase === "arrived" ? "You have arrived: " + card.state.destination : "No destination"
+        text: card.guiding ? (card.state.next ? card.state.next.road : "") : card.state.phase === "arrived" ? "You have arrived: " + card.state.destination : card.state.problem ? Guide.problem(card.state.problem) : "No destination"
         color: Theme.tx2; font { pixelSize: 17; weight: Font.DemiBold }
     }
     Num {

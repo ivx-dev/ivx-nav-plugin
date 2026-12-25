@@ -14,6 +14,17 @@ Item {
     property bool threeD: false
     property bool headingUp: false
     property int level: 15                      // the zoom the buttons go from
+    property QtObject kept: null                // these three, for the next map
+    Component.onCompleted: {
+        if (kept && kept.level) { headingUp = kept.headingUp; threeD = kept.threeD; level = kept.level }
+        else if (guiding) level = Guide.zoomFor(state.next)
+        canvas.zoom = level
+        made = true
+    }
+    property bool made: false
+    onHeadingUpChanged: if (kept) kept.headingUp = headingUp
+    onThreeDChanged: if (kept) kept.threeD = threeD
+    onLevelChanged: if (kept) kept.level = level
     readonly property int least: 3
     readonly property int most: 18
     clip: true
@@ -22,7 +33,7 @@ Item {
     function recenter() { canvas.follow = true }
     // Starting guidance: following, zoomed for how far off the first manoeuvre is
     readonly property bool guiding: state.phase === "guiding"
-    onGuidingChanged: if (guiding) { canvas.follow = true; level = Guide.zoomFor(state.next); canvas.zoom = level }
+    onGuidingChanged: if (made && guiding) { canvas.follow = true; level = Guide.zoomFor(state.next); canvas.zoom = level }
 
     MapCanvas {
         id: canvas

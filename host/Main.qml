@@ -14,6 +14,8 @@ Window {
     required property int zoom
     property alias drive: drive
     property var map: place.item && place.item.map ? place.item.map : null
+    property int from: 0                // so wide at first; `widen` gives it the whole window
+    function widen() { from = 0 }
     visible: true
     color: "black"
     title: "Navigation: " + view
@@ -27,7 +29,7 @@ Window {
     }
     Loader {
         id: place
-        anchors.fill: parent
+        width: window.from || parent.width; height: parent.height
         sourceComponent: window.view === "card" ? card : window.view === "full" ? full : pane
     }
     Component { id: card; Rectangle { color: Theme.bg; Card { anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter } state: drive.state } } }

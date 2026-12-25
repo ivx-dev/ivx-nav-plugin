@@ -32,3 +32,5 @@ function urgent(u) {
 }
 // Hmi.driveView: street level for a turn just ahead, wider for a long first leg.
 function zoomFor(step) { return !step || !known(step.in_m) ? 15 : step.in_m < 805 ? 17 : step.in_m < 4828 ? 16 : 15 }
+// Why a route was not made, in Godwit's words
+function problem(p) { return p === "no_route" ? "No route found" : p === "no_routing" ? "Routing is not installed" : "" }

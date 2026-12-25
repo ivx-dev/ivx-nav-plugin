@@ -36,12 +36,15 @@ TestCase {
     function test_guiding_data() { return sizes() }
     function test_guiding(row) {
         lay(row, guiding)
-        verify(free(["manoeuvre", "arrival", "search", "closer", "farther", "up", "view", "recenter"], row) >= 5)
-        const at = panel.map.anchor
-        verify(["manoeuvre", "arrival", "search", "up", "view", "recenter"].every(n => !findChild(panel, n).visible
-               || apart(box(findChild(panel, n)), Qt.rect(at.x * row.w - 14, at.y * row.h - 14, 28, 28))), "the vehicle is not covered")
+        compare(panel.map === null, row.w < 600)          // a third of the screen: turn by turn, and no map lives
+        tryVerify(() => (findChild(panel, "credit") === null) === (row.w < 600))
+        const names = row.w < 600 ? ["manoeuvre", "arrival", "search"] : ["manoeuvre", "arrival", "search", "closer", "farther", "up", "view", "recenter"]
+        compare(free(names, row), names.length + (row.pane ? 2 : 0))
+        verify(findChild(panel, "then").visible)
+        verify(!findChild(panel, "distance").truncated)
+        if (row.w >= 600) for (const n of names) verify(apart(box(findChild(panel, n)), Qt.rect(row.w / 2 - 14, row.h / 2 - 14, 28, 28)), "the vehicle is not covered by " + n)
     }
-    function test_credit_data() { return sizes() }
+    function test_credit_data() { return sizes().filter(s => s.w >= 600) }
     function test_credit(row) {
         lay(row, guiding)
         panel.style = "file:///nothing/style.json"
@@ -49,6 +52,25 @@ TestCase {
         verify(credit.visible)
         for (const name of ["OpenMapTiles", "OpenStreetMap contributors"]) verify(credit.text.indexOf("© " + name) >= 0)
         verify(free(["credit", "arrival", "recenter"], row) >= 3)
+    }
+    function test_simple_says_data() {
+        return [{ tag: "nothing", state: { phase: "browsing", fix: "valid" }, say: "No destination", where: "" },
+                { tag: "no position", state: { phase: "browsing", fix: "none" }, say: "No destination", where: "No position" },
+                { tag: "there", state: { phase: "arrived", fix: "valid", destination: "Old Library" }, say: "You have arrived", where: "Old Library" },
+                { tag: "no route", state: { phase: "browsing", fix: "valid", problem: "no_route", destination: "Old Library" }, say: "No route found", where: "Old Library" }]
+    }
+    function test_simple_says(row) {
+        for (const size of sizes().filter(s => s.w < 600)) {
+            lay(size, row.state)
+            compare(findChild(panel, "say").text, row.say); compare(findChild(panel, "where").text, row.where)
+            free(["idle", "search"], size)
+            verify(!findChild(panel, "manoeuvre").visible)
+        }
+    }
+    function test_simple_lost() {
+        lay(sizes()[0], Object.assign({}, guiding, { fix: "expired" }))
+        compare(findChild(panel, "distance").text, "No position")
+        verify(!findChild(panel, "distance").truncated)
     }
     function test_search_data() { return sizes() }
     function test_search(row) {
@@ -58,7 +80,7 @@ TestCase {
         compare(findChild(panel, "keyboard").visible, row.w >= 880)
     }
     function test_no_map() {
-        lay(sizes()[0], guiding)
+        lay(sizes()[2], guiding)
         verify(findChild(panel, "fault").visible)
         compare(findChild(panel, "fault").text, "No map installed")
         verify(!findChild(panel, "credit").visible)

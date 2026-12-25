@@ -49,7 +49,7 @@ int main(int argc, char** argv) {
                      {"map", "region, town (invented), day, or the address of a style's file", "name", "region"},
                      {"at", "where the drive begins", "m", "0"}, {"speed", "metres a second", "m/s", "13.9"},
                      {"rate", "positions a second", "n", "10"}, {"still", "do not drive"}, {"lost", "the position is lost"},
-                     {"overview", "the whole way"}, {"grab", "save a picture and end", "file"}, {"seconds", "measure so long and end", "s"}});
+                     {"from", "so wide at first, then the whole width: the time to its first map", "px"}, {"overview", "the whole way"}, {"grab", "save a picture and end", "file"}, {"seconds", "measure so long and end", "s"}});
     args.process(app);
 
     QString style = args.value("map");
@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
 
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.setInitialProperties({{"view", args.value("view")}, {"mapStyle", style}, {"dark", !args.isSet("light")}, {"query", args.value("search")}, {"turned", args.isSet("turned")}, {"tilted", args.isSet("tilted")}, {"zoom", args.value("zoom").toInt()}, {"width", args.value("width").toInt()}, {"height", args.value("height").toInt()}});
+    engine.setInitialProperties({{"view", args.value("view")}, {"mapStyle", style}, {"dark", !args.isSet("light")}, {"from", args.value("from").toInt()}, {"query", args.value("search")}, {"turned", args.isSet("turned")}, {"tilted", args.isSet("tilted")}, {"zoom", args.value("zoom").toInt()}, {"width", args.value("width").toInt()}, {"height", args.value("height").toInt()}});
     engine.loadFromModule("NavigationHost", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
     auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
@@ -75,6 +75,23 @@ int main(int argc, char** argv) {
     drive->setMetres(args.value("at").toDouble());
     drive->setLost(args.isSet("lost"));
     drive->setRunning(!args.isSet("still") && !args.isSet("browse") && !args.isSet("search"));
+    if (args.isSet("from")) {
+        QTimer::singleShot(2000, window, [window] {
+            const double before = memory("Pss:");
+            static QElapsedTimer since;
+            since.start();
+            QMetaObject::invokeMethod(window, "widen");
+            auto* map = window->findChild<navigation::MapCanvas*>();
+            if (!map) return QCoreApplication::exit(1);
+            QObject::connect(map, &navigation::MapCanvas::loadedChanged, window, [before, map] {
+                if (!map->loaded()) return;
+                std::printf("the map is there %lld ms after the place was widened; memory %.0f MiB Pss before, %.0f after\n",
+                            static_cast<long long>(since.elapsed()), before, memory("Pss:"));
+                QCoreApplication::exit(0);
+            });
+        });
+        return app.exec();
+    }
     if (!args.isSet("seconds") && !args.isSet("grab")) return app.exec();
 
     static qint64 first = -1;

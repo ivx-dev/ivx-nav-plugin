@@ -5,7 +5,7 @@ drive, the presenter's service by its stand-ins. Aarch64 is not built yet.
 
 | Folder | What |
 |---|---|
-| `view/` | the Qt view: `Card` (Home), `Panel` (the middle, 894 or 439 by 326), `Pane` (the left pane, 455 to 1280 by 400). It draws `state`, whose names are the service's, and keeps nothing |
+| `view/` | the Qt view: `Card` (Home), `Panel` (the middle, 894 or 439 by 326), `Pane` (the left pane, 455 to 1280 by 400): in a third of the screen turn by turn, wider the map. It draws `state`, whose names are the service's, and keeps nothing |
 | `view/MapCanvas` | the map as an item of the scene: [MapLibre Native for Qt](https://github.com/maplibre/maplibre-native-qt), its core library alone (BSD-2), in the scene's own OpenGL context; no web view, no QtLocation |
 | `view/Files` | the one gate of the map's library: files of this unit, nothing over the network |
 | `host/` | the application on the build machine: a stand-in shell, and a stand-in presenter that plays a drive |
@@ -38,10 +38,11 @@ element by element (`THIRD_PARTY_LICENSES.md`). What differs:
 |---|---|
 | no top and bottom bar; the margins count from the pane's edge | the shell has its own |
 | manoeuvre card and search begin 104 from the side | the shell's two signs in the upper corners |
-| 455 and 439: "Then" and the zoom buttons are left out, the vehicle stands lower, the search is a round button under the manoeuvre card while guiding; 640: a round button beside it | no room; a pinch zooms |
+| in a third of the screen (455, 439) there is no map: turn by turn, `Simple.qml`, laid out by us from its parts, larger | the owner: "if navigation is just on 1/3 screen, it's presenting turn-by-turn navigation" (25 December 2026) |
+| 640: the search is a round button | no room |
 | no buttons for trails and recording | a record of where the car went: not kept until the owner says so |
 | no button for the voice | who speaks is not decided |
-| the search's first line above both halves; under 880 the list alone, no keyboard | the corners; no room |
+| the search's first line above both halves; under 880 wide the list alone, no keyboard | the corners; no room |
 | no saved and recent places | none are kept |
 | typing only when the car is known to stand; Godwit asks for the gear P | a state nobody told is not "parked" |
 | "No position" in the manoeuvre card, the vehicle pale; Godwit falls back to a fixed place | guidance stands still without a position |
