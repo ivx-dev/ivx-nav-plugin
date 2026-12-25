@@ -31,7 +31,7 @@ The owner's rulings of 25 December 2026: navigation is on in every image; Romani
    longest part. It needs `theia-node`, `maplibre-native-qt`, gRPC, Protobuf, Boost, SQLite of the image.
 4. Give the guest the maps as a second disk, read only. One is made:
 
-       /bigdata/work/nav/guest/maps.img          # Romania, 1.1 GB; anew: maps/build.sh, then maps/disk.sh FOLDER OUT.img
+       /bigdata/work/nav/bundle/ivx-maps.img      # Romania, 1.1 GB; anew: maps/build.sh, then maps/disk.sh FOLDER OUT.img
        -drive file=.../maps.img,format=raw,if=virtio,readonly=on
 
    It is found by its label, `ivx-maps`, whatever the device. In the car: a partition of the SSD with that label.
@@ -43,7 +43,7 @@ The owner's rulings of 25 December 2026: navigation is on in every image; Romani
 | `/usr/share/ivx/plugins/navigation/` | `plugin.yaml`, the view and its library of items |
 | `/usr/libexec/ivx/navigation/` | the process and its configuration (`maps`: `/data/maps/current`) |
 | `/usr/lib/theia/tree.d/ivx-navigation.json` | the supervisor starts it; its limit is 512 MB of its memory group |
-| `/usr/lib/tmpfiles.d/ivx-plugin-navigation.conf` | its own folders: `/var/lib/ivx-plugin-state/navigation`, for the kept destinations |
+| `/usr/lib/tmpfiles.d/ivx-plugin-navigation.conf` | its own folders: `/var/lib/ivx-plugin-state/navigation`, for the kept destinations, and `/run/ivx-plugins/navigation`, for going on after a crash |
 | `/etc/ivx/vehicle/ivx-navigation.scope` | five signals to read; the image makes `ivx-navigation.token` of it. The token is a secret |
 | `data-maps.mount` | the disk `ivx-maps` on `/data/maps`, read only; without such a disk it does nothing |
 
@@ -60,7 +60,7 @@ usual 1 GiB the process may be ended at a route. The bound that counts is the me
 6. Parked: "Where to?", type `bartolomeu`; four results in Brașov. Then a played drive:
    `./demo car gpx /bigdata/work/nav/drives/brasov.gpx` (ivx `integration/emu`; made up, 5.3 km, 8 minutes). The keyboard goes, the
    results stay; tap the first, Start: turns and the map follow. About 75 MB resident.
-7. End the process (`kill -9`): it is back within seconds, and the destination is in the list.
+7. End the process (`kill -9`) while it guides: it is back within seconds and goes on guiding. The destination is in the list.
 8. No place in the journal: `journalctl -b | grep -ciE 'bartolomeu|45\.6[0-9]'` is 0.
 
 ## What may go wrong

@@ -6,9 +6,8 @@
 # with pyvalhalla 3.9.3 and pyosmium, osmium/ (osmium-tool), and ref/ with checkouts of TrailCurrentGodwit (c63285a) and TrailCurrentHeadwaters (8227954).
 # The folder can be moved; share/fonts are links into ref/: copy it with cp -L.
 #
-# A large region: one step at a time, with its bounds. Here Germany and Romania, their extracts merged by osmium into
-# dl/germany-romania.osm.pbf, which is there and so not fetched:
-#   STEPS=routing MEMORY=16G THREADS=8 KEEP=41 maps/build.sh germany-romania 5.8,43.5,29.8,55.2     # then look, then tiles
+# Beside other work, one step at a time (Romania: 5 minutes, 6 GB; its extract, 336 MB, is fetched if it is not there):
+#   for s in look routing tiles search; do LEAN=1 HEAP=6g STEPS=$s MEMORY=12G THREADS=4 nice -n 19 maps/build.sh; done
 # KEEP: a step is stopped when fewer G are free. LEAN=1: the loose routing tiles go once they are in the tar.
 set -eu
 STEPS=${STEPS:-tiles look routing search}; MEMORY=${MEMORY:-8G}; THREADS=${THREADS:-4}; KEEP=${KEEP:-30}; LEAN=${LEAN:-}
@@ -56,7 +55,7 @@ routing() {
   bounded valhalla_build_tiles -c valhalla.json "$pbf"
   valhalla_build_extract -c valhalla.json -O
   [ -z "$LEAN" ] || { [ "$(find tiles -name '*.gph' | wc -l)" = "$(tar tf valhalla_tiles.tar | grep -c '\.gph$')" ] && rm -r tiles; }
-  [ "$name" != andorra ] || "$TOOLS/venv312/bin/python" "$here/routes.py" valhalla.json "$out/routes"
+  [ "$name" != romania ] || "$TOOLS/venv312/bin/python" "$here/routes.py" valhalla.json "$out/routes"
 }
 search() { PATH=$TOOLS/osmium/usr/bin:$PATH bounded "$TOOLS/venv312/bin/python" "$here/search.py" "$pbf" "$out/search.sqlite"; }
 # Which data it is, for the presenter's data_version

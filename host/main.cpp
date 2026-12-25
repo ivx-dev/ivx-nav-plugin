@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
     args.addOptions({{"view", "pane, full or card", "name", "pane"},
                      {"width", "of the place: 455, 640, 910, 1280 in the pane, 439, 894 in the middle", "px", "1280"},
                      {"height", "of it: 400 in the pane, 326 in the middle, 56 for the card", "px", "400"},
-                     {"maps", "a region made by maps/build.sh", "folder", "/bigdata/work/nav/maps/andorra"}, {"light", "the light theme"}, {"browse", "no destination yet"},
+                     {"maps", "a region made by maps/build.sh", "folder", "/bigdata/work/nav/maps/romania"}, {"light", "the light theme"}, {"browse", "no destination yet"},
                      {"search", "the search open with these words", "words"}, {"turned", "the heading is up"}, {"tilted", "3D"}, {"zoom", "3 to 18", "n"},
                      {"map", "region, town (invented), day, or the address of a style's file", "name", "region"},
                      {"at", "where the drive begins", "m", "0"}, {"speed", "metres a second", "m/s", "13.9"},

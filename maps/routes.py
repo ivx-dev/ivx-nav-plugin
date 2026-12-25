@@ -1,10 +1,10 @@
-"""routes.py VALHALLA.json OUT: drives through Andorra for the host application, as Valhalla answers them."""
+"""routes.py VALHALLA.json OUT: drives about Brasov for the host application, as Valhalla answers them."""
 import json, pathlib, sys
 import valhalla
 
-START = (42.5078, 1.5211)
-PLACES = [("soldeu", "Soldeu", "Canillo, Andorra", 42.5764, 1.6670), ("ordino", "Ordino", "Ordino, Andorra", 42.5562, 1.5332),
-          ("arinsal", "Arinsal", "La Massana, Andorra", 42.5722, 1.4843)]
+START = (45.6427, 25.5887)
+PLACES = [("bran", "Castelul Bran", "Bran", 45.5150, 25.3672), ("poiana", "Poiana Brașov", "Brașov", 45.5955, 25.5537),
+          ("bartolomeu", "Bartolomeu", "Brașov", 45.6597, 25.5700)]
 router = valhalla.Actor(sys.argv[1])
 for id, name, where, latitude, longitude in PLACES:
     answer = router.route({"locations": [{"lat": START[0], "lon": START[1]}, {"lat": latitude, "lon": longitude}], "costing": "auto",

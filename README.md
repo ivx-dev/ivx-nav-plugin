@@ -17,8 +17,7 @@ drive moves it. Aarch64 is not built yet.
 | `system/`, `apps/`, `proto/`, `config/` | the presenter's process, from ivx-hmi `plugins/navigation` (at `f79489f`) with its rules and its test |
 | `tests/service/`, `tests/view/` | the service's rules; a finger on the views, and that nothing is asked of the network |
 
-    maps/build.sh europe/andorra 1.35,42.40,1.85,42.70    # the host application's small region, once
-    maps/build.sh                                # Romania, what the car has
+    maps/build.sh                                # Romania's maps, once; maps/disk.sh makes the car's disk of them
     ./build.sh && build/nav-host                 # --help. Space stops, L loses the position, O the whole way, F follows
     scripts/on-gpu build/nav-host --seconds 14    # measures on the Intel GPU, no window
     build/nav-host --width 455 --light; build/nav-host --browse; build/nav-host --map town    # town: invented, no maps
@@ -31,7 +30,8 @@ drive moves it. Aarch64 is not built yet.
 
 OpenStreetMap, read from files on the unit: no provider, no key, no network (the owner, 25 December 2026). `view/Files`
 lets the map's library read files of this machine and nothing else. `maps/build.sh` makes a region: the tiles
-(Planetiler), the style (Headwaters', and Godwit's night), routing (Valhalla). Andorra: 3.2 MB of tiles, 3.1 MB of routing.
+(Planetiler), the style (Headwaters', and Godwit's night), routing (Valhalla). Romania, of 24 December 2026: 458 MB of tiles, 386 MB of
+routing, 22 MB of search, 102 MB of letters and styles; Cluj to Constanța, 704 km, is worked out in 0.16 s on the build machine.
 "© OpenMapTiles © OpenStreetMap contributors" stands on every map, as ODbL and CC BY ask; the card on Home has no map.
 
 ## The look: TrailCurrent Godwit's
@@ -82,7 +82,12 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
 - **the search: an index of our own** (`impl/Search.cc`), the bundle's `search.sqlite`, made by `maps/search.py`: towns, streets,
   and things with a name or of a kind (`maps/kinds.json`: "Tankstelle", "benzinărie ploiești"). Words may be begun only,
   without accents, in another language that OpenStreetMap has, or with a slip or two; the nearer and the larger come first.
-  No house numbers; hospitals and the like that are drawn as relations are missing. What is looked for is kept nowhere;
+  Castles and hospitals of several outlines too, by a place on one of them. No house numbers. What is looked for is kept nowhere;
+- **beside the way**: 50 m from it for three seconds, and a new one is worked out by itself, once for every 50 m driven; until it is
+  there nothing is said of the old one. It begins where the car is heading, not with a turn back;
+- **after a crash** guidance goes on with the next fix, to where it was guiding (`goes-on` in the plugin's `run` folder, gone with the
+  car's start). If that is what ends the process, the next one begins with nothing (ivx-hmi `plugins/common/Kept.h`);
+- **a way to look at while another is guided**: `offer` in the state, with `Start`, or `Drop`, which leaves the guidance alone;
 - for tests alone (`stand_ins`): five invented places, whose answer comes with `SearchDone`;
 - the prompt: made 200 m before a manoeuvre, lasting 10 s.
 
@@ -120,8 +125,8 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `system/navigation/package.art` | the model. After a change: `scripts/generate`, with checkouts of ivx-hmi and Theia |
 | `apps/NavigationPlugin/impl/` | the process, its router, its stand-ins |
 | `tests/service/navigation_test.cc` | of the stand-ins: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03 |
-| `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-09, on an invented town (`town.py`, `town/`) |
-| `tests/service/position_test.cc` | PO-01 to PO-06: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
+| `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-11, on an invented town (`town.py`, `town/`) |
+| `tests/service/position_test.cc` | PO-01 to PO-07: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
 | `tests/service/look.cc` | names looked for in a bundle, for measuring |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
@@ -130,7 +135,8 @@ waited for the focus past its time is gone for good (AUD-T20).
 
 `yocto/` is a layer with one recipe, `ivx-plugin-navigation`. The image names it, and the commits `SRCREV_own` (this repository) and
 `SRCREV_hmi` (the image's own of ivx-hmi: Core refuses a view of another interface). This repository is private, so only an image made
-on a machine that has it can. The recipe brings no maps: `maps/disk.sh` makes a file system of them, labelled `ivx-maps`, and
+on a machine that has it can. `yocto/README.md` is the handoff for who
+builds the image. The recipe brings no maps: `maps/disk.sh` makes a file system of them, labelled `ivx-maps`, and
 `data-maps.mount` mounts that read only on `/data/maps`. Without it the plugin says that there are none.
 
 Its rights on the vehicle are the five signals of `ivx-navigation.scope`, to read. Its limit is that of its memory group
