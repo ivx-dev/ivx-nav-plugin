@@ -50,3 +50,12 @@ cc_binary(
     copts = ["-std=c++17"],
     deps = ["//apps/NavigationPlugin/impl:router"],
 )
+
+cc_test(
+    name = "search_test",
+    size = "small",
+    srcs = ["search_test.cc"],
+    copts = ["-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter"],
+    tags = ["block-network"],
+    deps = ["//apps/NavigationPlugin/impl:router"],
+)

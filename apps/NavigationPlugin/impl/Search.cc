@@ -41,6 +41,11 @@ std::string join(const std::vector<std::string>& w, size_t from, size_t to) {
     for (size_t i = from; i < to; ++i) out += (out.empty() ? "" : " ") + w[i];
     return out;
 }
+// What a street's name begins with, folded, and nobody says who looks for it.
+bool wayKind(const std::string& word) {
+    static const std::set<std::string> kinds{"strada", "bulevardul", "calea", "soseaua", "aleea", "splaiul", "piata", "drumul", "intrarea", "prelungirea"};
+    return kinds.count(word) > 0;
+}
 bool starts(const std::string& word, const std::string& with) { return word.compare(0, with.size(), with) == 0; }
 
 template <size_t N> void put(char (&to)[N], std::string_view from) {
@@ -124,24 +129,27 @@ private:
             constexpr double Size[] = {-5, 0, 2.5, 4, 4.5, 4, 4.5};
             h.cost = Size[std::clamp<int64_t>(h.cls, 0, 6)] + (near ? std::log2(1 + length(*near, h.at) / 2000) : 0);
             const auto of = split(fold(h.name));
-            const std::string name = join(of, 0, of.size());
-            if (name == whole) h.cost -= 6;
+            // "Calea Victoriei" is Victoriei to whoever looks for it. The whole name is worth much of a town, which is looked for from
+            // afar; of a street, a shop or a stop with the same word the near one is meant.
+            const std::string name = join(of, of.size() > 1 && wayKind(of[0]) && !wayKind(words[0]) ? 1 : 0, of.size());
+            if (name == whole) h.cost -= h.cls <= Town ? 6 : h.cls == Village ? 5 : h.cls == Small ? 4 : 3;
             else {
                 size_t there = 0;
                 for (const auto& w : words) there += std::any_of(of.begin(), of.end(), [&](const auto& o) { return starts(o, w); });
-                h.cost += starts(name, whole) ? -2 : there == words.size() ? 0 : there ? 1.5 : 5;     // by its town or in another language
+                h.cost += starts(name, whole) ? -1.5 : there == words.size() ? 0 : there ? 1.5 : 5;     // by its town or in another language
                 h.cost += std::min(1.5, 0.3 * double(of.size() > there ? of.size() - there : 0));
             }
             const auto before = [](const Hit& a, const Hit& b) { return a.cost != b.cost ? a.cost < b.cost : a.id < b.id; };
             if (best.size() == Most * 2 && !before(h, best.back())) continue;
+            // The same name in the same place is one: a station and its platforms; and so are a street's parts in one town.
+            const auto same = [&](const Hit& a) { return a.name == h.name && (length(a.at, h.at) < 500 || (!a.kind && !h.kind && a.town && a.town == h.town)); };
+            const auto at = std::upper_bound(best.begin(), best.end(), h, before);
+            if (std::any_of(best.begin(), at, same)) continue;
+            best.erase(std::remove_if(at, best.end(), same), best.end());
             best.insert(std::upper_bound(best.begin(), best.end(), h, before), std::move(h));
             if (best.size() > Most * 2) best.pop_back();
         }
-        // The same name in the same place is one: a station and its platforms.
-        std::vector<Hit> out;
-        for (auto& h : best)
-            if (std::none_of(out.begin(), out.end(), [&](const Hit& a) { return a.name == h.name && length(a.at, h.at) < 500; })) out.push_back(std::move(h));
-        return out;
+        return best;
     }
 
     int64_t kind(const std::string& words) {
