@@ -1,6 +1,7 @@
 # Navigation in an image: the handoff
 
-For who builds the image. The plugin is one package, `ivx-plugin-navigation`; the maps are a disk beside the image and never in it.
+For who builds the image. The plugin is `ivx-plugin-navigation`; what the last two rows below name is
+`ivx-navigation-system`, which a bundle brings and the marketplace never does. The maps are a disk beside the image and never in it.
 The owner's rulings of 25 December 2026: navigation is on in every image; Romania is the only map; destinations and history are kept.
 
 ## State: what was seen, and what was not

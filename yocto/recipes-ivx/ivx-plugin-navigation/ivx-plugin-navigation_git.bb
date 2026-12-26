@@ -51,12 +51,15 @@ do_install:append() {
     install -D -m 0644 ${S}/THIRD_PARTY_LICENSES.md ${D}${datadir}/ivx/plugins/navigation/THIRD_PARTY_LICENSES.md
 }
 
-PACKAGES = "${PN}-dbg ${PN}"
+# The plugin's package comes from the marketplace too, so it has files in the plugin's own places alone. What it may read of the vehicle,
+# and the maps' disk, are ivx-navigation-system: a bundle brings it, never the marketplace, and a car without it refuses the plugin.
+PACKAGES = "${PN}-dbg ivx-navigation-system ${PN}"
+SUMMARY:ivx-navigation-system = "What the bundle brings for the navigation: what it may read of the vehicle, and the maps' disk"
+FILES:ivx-navigation-system = "${sysconfdir}/ivx/vehicle/ivx-navigation.scope ${systemd_system_unitdir}/data-maps.mount \
+                               ${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules"
 FILES:${PN} = "${datadir}/ivx/plugins/navigation ${libexecdir}/ivx/navigation ${nonarch_libdir}/theia/tree.d/ivx-navigation.json \
-               ${nonarch_libdir}/tmpfiles.d/ivx-plugin-navigation.conf \
-               ${sysconfdir}/ivx/vehicle/ivx-navigation.scope ${systemd_system_unitdir}/data-maps.mount \
-               ${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules"
-RDEPENDS:${PN} = "ivx-system-ui"
+               ${nonarch_libdir}/tmpfiles.d/ivx-plugin-navigation.conf"
+RDEPENDS:${PN} = "ivx-system-ui ivx-navigation-system"
 # The view is in the plugin's folder, not below libdir (ivx-hmi ivi-core/README.md), and finds its library of items beside itself.
 INSANE_SKIP:${PN} += "libdir"
 INSANE_SKIP:${PN}-dbg += "libdir"
