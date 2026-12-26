@@ -27,7 +27,7 @@ Item {
         radius: 28
         large: true
         Icon { visible: mb.icon !== ""; anchors.centerIn: parent; name: mb.icon; color: Theme.tx; size: 26 }
-        Num { visible: mb.label !== ""; anchors.centerIn: parent; text: mb.label; font.pixelSize: 16; font.weight: Font.Bold }
+        Num { visible: mb.label !== ""; anchors.centerIn: parent; text: mb.label; font.pixelSize: 16; font.weight: Font.DemiBold }
         TapHandler { onTapped: mb.tapped() }
     }
 

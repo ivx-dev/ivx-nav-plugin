@@ -15,8 +15,10 @@ QtObject {
     readonly property color heat: dark ? "#FF5453" : "#C62828"
     readonly property color onAlert: dark ? "#000000" : "#ffffff"
     readonly property bool shadows: !dark
-    readonly property string font: regular.name
-    property FontLoader regular: FontLoader { source: "assets/fonts/Inter-Regular.ttf" }
-    property FontLoader semibold: FontLoader { source: "assets/fonts/Inter-SemiBold.ttf" }
-    property FontLoader bold: FontLoader { source: "assets/fonts/Inter-Bold.ttf" }
+    // The car's typeface (IVX-HMI 8.1), which the shell's package brings: every digit in it is as wide as the next. Its bold is not
+    // used, 600 is the heaviest. Where it is not installed, Inter, of our own files.
+    readonly property bool packaged: Qt.fontFamilies().includes("Roboto Flex")
+    readonly property string font: packaged ? "Roboto Flex" : regular.name
+    property FontLoader regular: FontLoader { source: Theme.packaged ? "" : "assets/fonts/Inter-Regular.ttf" }
+    property FontLoader semibold: FontLoader { source: Theme.packaged ? "" : "assets/fonts/Inter-SemiBold.ttf" }
 }

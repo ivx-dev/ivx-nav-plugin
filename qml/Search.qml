@@ -66,7 +66,7 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 6
                 Icon { anchors.verticalCenter: parent.verticalCenter; name: "chevron-back"; size: 24; color: Theme.tx }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: search.preview ? "Back" : "Cancel"; font.pixelSize: 19; font.weight: Font.Bold }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: search.preview ? "Back" : "Cancel"; font.pixelSize: 19; font.weight: Font.DemiBold }
             }
             TapHandler { id: cancelTap; onTapped: search.preview ? search.asked("drop", null) : search.close() }
         }
@@ -149,7 +149,7 @@ Rectangle {
                 anchors.centerIn: parent
                 spacing: 10
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "lock-closed-outline"; size: 40; color: Theme.tx2 }
-                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Typing is available in Park"; font.pixelSize: 20; font.weight: Font.Bold }
+                Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Typing is available in Park"; font.pixelSize: 20; font.weight: Font.DemiBold }
                 Label { anchors.horizontalCenter: parent.horizontalCenter; text: search.kept.length ? "Choose a saved place or a recent destination." : "Ask for the destination instead."; color: Theme.tx2; font.pixelSize: 16 }
             }
         }
@@ -170,7 +170,7 @@ Rectangle {
                     visible: search.wide
                     x: 22; anchors.verticalCenter: parent.verticalCenter
                     text: search.waits ? "Place" : search.preview ? "Route" : search.state.problem ? Guide.problem(search.state.problem) : search.query !== "" ? "Results" : "Destinations"
-                    font.pixelSize: 20; font.weight: Font.Bold
+                    font.pixelSize: 20; font.weight: Font.DemiBold
                 }
             }
             ListView {
@@ -241,12 +241,12 @@ Rectangle {
                 x: 22
                 width: parent.width - 44
                 spacing: right.low ? 4 : 10
-                Label { objectName: "place"; width: parent.width; text: search.preview ? search.preview.destination : ""; font.pixelSize: 26; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: right.low ? 1 : 2; elide: Text.ElideRight }
+                Label { objectName: "place"; width: parent.width; text: search.preview ? search.preview.destination : ""; font.pixelSize: 26; font.weight: Font.DemiBold; wrapMode: Text.WordWrap; maximumLineCount: right.low ? 1 : 2; elide: Text.ElideRight }
                 Label { objectName: "waits"; visible: search.waits; width: parent.width; text: "The route waits for the car's position"; color: Theme.tx2; font.pixelSize: 16; wrapMode: Text.WordWrap }
                 Row {
                     visible: !search.waits
                     spacing: 14
-                    Num { id: min; objectName: "minutes"; text: Guide.minutes(search.preview ? search.preview.remaining_s : undefined); font.pixelSize: 40; font.weight: Font.Bold }
+                    Num { id: min; objectName: "minutes"; text: Guide.minutes(search.preview ? search.preview.remaining_s : undefined); font.pixelSize: 40; font.weight: Font.DemiBold }
                     Num { anchors.baseline: min.baseline; text: Guide.distance(search.preview ? search.preview.remaining_m : undefined); color: Theme.tx2; font.pixelSize: 18 }
                 }
                 Label { objectName: "arrive"; visible: !search.waits; text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.preview.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
@@ -279,7 +279,7 @@ Rectangle {
                     anchors.centerIn: parent
                     spacing: 10
                     Icon { name: "navigate"; color: Theme.onAcc; size: 22; anchors.verticalCenter: parent.verticalCenter }
-                    Label { text: "Start"; color: Theme.onAcc; font.pixelSize: 19; font.weight: Font.Bold; anchors.verticalCenter: parent.verticalCenter }
+                    Label { text: "Start"; color: Theme.onAcc; font.pixelSize: 19; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                 }
                 TapHandler { onTapped: { search.started = true; search.asked("start", search.preview.number) } }
             }

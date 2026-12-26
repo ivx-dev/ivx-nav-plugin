@@ -22,7 +22,7 @@ Item {
         objectName: "distance"
         anchors { left: sign.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
         text: !card.guiding ? "" : card.lost ? "No position" : card.state.next ? Guide.distance(card.state.next.in_m) : ""
-        font { pixelSize: card.lost ? 17 : 24; weight: Font.Bold }
+        font { pixelSize: card.lost ? 17 : 24; weight: Font.DemiBold }
     }
     Label {
         objectName: "road"

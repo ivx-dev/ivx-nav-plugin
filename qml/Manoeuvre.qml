@@ -34,7 +34,7 @@ Tile {
             anchors.verticalCenter: parent.verticalCenter
             // Guidance stands still without a position, and says so
             Num { objectName: "distance"; width: parent.width; text: card.lost ? "No position" : card.cur ? Guide.distance(card.cur.in_m) : ""
-                  font.pixelSize: card.lost ? (card.big ? 38 : 30) : card.big ? 60 : 42; font.weight: Font.Bold; font.letterSpacing: card.big ? -1.2 : -0.8 }
+                  font.pixelSize: card.lost ? (card.big ? 38 : 30) : card.big ? 60 : 42; font.weight: Font.DemiBold; font.letterSpacing: card.big ? -1.2 : -0.8 }
             Label { objectName: "road"; width: parent.width; text: card.cur ? card.cur.road : ""; color: Theme.tx2; font.pixelSize: card.big ? 24 : 20; font.weight: Font.DemiBold
                     wrapMode: card.big ? Text.Wrap : Text.NoWrap; maximumLineCount: card.big ? 2 : 1; elide: Text.ElideRight }
         }

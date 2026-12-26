@@ -44,7 +44,7 @@ Item {
             text: k.label
             color: k.accent ? Theme.onAcc : Theme.tx
             font.pixelSize: k.label.length > 1 ? 17 : 24
-            font.weight: k.label.length > 1 ? Font.Bold : Font.Normal
+            font.weight: k.label.length > 1 ? Font.DemiBold : Font.Normal
         }
         Icon { visible: k.icon !== ""; anchors.centerIn: parent; name: k.icon; size: 26; color: Theme.tx }
         TapHandler { id: tap; enabled: k.active; onTapped: k.tapped() }
