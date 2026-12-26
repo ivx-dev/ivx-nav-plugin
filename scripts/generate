@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 to=$HMI/plugins/navigation
 pin=$(grep -A2 'module_name = "ivx_hmi"' MODULE.bazel | sed -n 's/.*commit = "\(.*\)".*/\1/p')
 [ "$(git -C "$HMI" rev-parse HEAD)" = "$pin" ] || { echo "generate: HMI is not at $pin" >&2; exit 2; }
+# ivx-hmi has no plugins/navigation of its own since 26 December 2026: the folder is made for this alone.
+mkdir -p "$to/system"
 cp -a system/navigation "$to/system/"
 cp -a apps proto config plugin.yaml "$to/"
 python3 "$HMI/plugins/generate" plugins/navigation

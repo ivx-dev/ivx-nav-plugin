@@ -14,7 +14,7 @@ drive moves it. Aarch64 is not built yet.
 | `host/` | the application on the build machine: a stand-in shell, and a stand-in presenter that plays a drive |
 | `maps/` | makes a region's maps on the build machine; what it makes is not in this repository |
 | `cmake/plugin.cmake`, `yocto/` | the plugin for an image: the build with its SDK, and this repository's own layer with the recipe |
-| `system/`, `apps/`, `proto/`, `config/` | the presenter's process, from ivx-hmi `plugins/navigation` (at `f79489f`) with its rules and its test |
+| `system/`, `apps/`, `proto/`, `config/` | the presenter's process, from ivx-hmi `plugins/navigation` (at `f79489f`; removed there on 26 December 2026) with its rules and its test |
 | `tests/service/`, `tests/view/` | the service's rules; a finger on the views, and that nothing is asked of the network |
 
     maps/build.sh                                # Romania's maps, once; maps/disk.sh makes the car's disk of them
