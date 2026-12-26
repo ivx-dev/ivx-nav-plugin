@@ -20,7 +20,10 @@ function(embed name)  # NAME.h: `symbol=file` or files
     set(made ${made} ${out}/${name}.h PARENT_SCOPE)
 endfunction()
 foreach(zone africa antarctica asia australasia backward etcetera europe northamerica southamerica)
-    embed(date_time_${zone} FROM date_time_${zone}=${tz}/${zone} NEEDS ${tz}/${zone})
+    # Without the lines that are a comment: the zones' history, with its sources and people's names.
+    add_custom_command(OUTPUT ${out}/zones/${zone} VERBATIM DEPENDS ${tz}/${zone}
+        COMMAND sh -euc "mkdir -p \"$(dirname \"$2\")\"; sed '/^#/d' \"$1\" > \"$2\"" sh ${tz}/${zone} ${out}/zones/${zone})
+    embed(date_time_${zone} FROM date_time_${zone}=${out}/zones/${zone} NEEDS ${out}/zones/${zone})
 endforeach()
 embed(date_time_windows_zones FROM date_time_windows_zones_xml=${v}/date_time/windowsZones.xml NEEDS ${v}/date_time/windowsZones.xml)
 add_custom_command(OUTPUT ${out}/leapseconds VERBATIM DEPENDS ${tz}/leapseconds.awk ${tz}/leap-seconds.list
