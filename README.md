@@ -43,10 +43,11 @@ element by element (`THIRD_PARTY_LICENSES.md`). What differs:
 |---|---|
 | no top and bottom bar; the margins count from the pane's edge | the shell has its own |
 | manoeuvre card and search begin 104 from the side | the shell's two signs in the upper corners |
-| in a third of the screen (the pane's first step, 455 or 640, and the middle's 439) there is no map: turn by turn, `Turns.qml`, laid out by us from its parts, larger | the owner: "if navigation is just on 1/3 screen, it's presenting turn-by-turn navigation" (25 December 2026) |
+| in a third of the screen (the pane's first step, 455 or 640, and the middle's 439) a drive has no map: turn by turn, `Turns.qml`, laid out by us from its parts, larger | the owner: "if navigation is just on 1/3 screen, it's presenting turn-by-turn navigation" (25 December 2026). Before a drive the map at the car's place is there too (26 December 2026) |
 | no buttons for trails and recording | a record of where the car went: not kept until the owner says so |
 | no button for the voice | who speaks is not decided |
-| the search's first line above both halves; under 880 wide the list alone, no keyboard | the corners; no room |
+| the search's first line above both halves; under 880 wide the list, and the shell's keyboard over the lower half | the corners; no room |
+| the search's field takes a real keyboard at every size, Enter the first result, Escape away; typing over a route that is looked at drops it | a bench has one |
 | saved and recent places have "Delete history", and the preview a star and a bin | Godwit's are a fixed list |
 | typing only when the car is known to stand; Godwit asks for the gear P | a state nobody told is not "parked" |
 | "No position" in the manoeuvre card, the vehicle pale; Godwit falls back to a fixed place | guidance stands still without a position |

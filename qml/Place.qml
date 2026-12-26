@@ -14,6 +14,8 @@ Item {
     // Its size class will say so; until then this one width does.
     readonly property int fullFrom: 700
     property bool simple: width < fullFrom
+    // Turn by turn is for a drive; before one is asked for, the map at the car's place is there too.
+    readonly property bool turns: simple && (state.phase === "guiding" || state.phase === "arrived" || state.maps === false)
     // What a person asked for: search (the words), preview (a place), start (a preview), drop (it), stop (what is guided),
     // keep (its destination, or not any more), forget (a place; none: the history)
     signal asked(string what, var value)
@@ -26,7 +28,7 @@ Item {
     Loader {
         id: full
         anchors.fill: parent
-        active: !panel.simple
+        active: !panel.turns
         sourceComponent: MapFace {
             state: panel.state; route: panel.route; style: panel.style; corner: panel.corner; kept: memory
             onAsked: (what, value) => panel.asked(what, value)
@@ -35,7 +37,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: panel.simple
+        active: panel.turns
         sourceComponent: Turns {
             state: panel.state; corner: panel.corner
             onAsked: (what, value) => panel.asked(what, value)

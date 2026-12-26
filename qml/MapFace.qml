@@ -1,5 +1,6 @@
 import QtQuick
 import Navigation.Items
+import "Guide.js" as Guide
 
 // Godwit's apps/NavApp.qml from 894 wide on. Its margins and sizes are kept; what differs, and why, is in README.md.
 Item {
@@ -12,6 +13,7 @@ Item {
     property alias map: map
     signal asked(string what, var value)
     signal searching
+    readonly property bool narrow: width < 700
     readonly property real side: corner.width ? corner.width + 4 : 20
 
     // Round map button
@@ -34,6 +36,8 @@ Item {
         id: map
         anchors.fill: parent
         state: view.state; route: view.route; style: view.style
+        // The manoeuvre card reaches over the middle there: the vehicle stands under it.
+        anchor: Qt.point(0.5, view.state.phase === "guiding" && view.side + 380 > view.width / 2 - 20 ? 0.62 : 0.5)
     }
     Label {
         objectName: "fault"
@@ -62,9 +66,20 @@ Item {
     }
     SearchPill {
         guiding: view.state.phase === "guiding"
-        x: view.width - view.side - width; y: 16
-        width: 300
+        id: pill
+        x: view.width - view.side - width; y: view.narrow ? 4 : 16
+        width: view.narrow ? view.width - 2 * view.side : 300
         onTapped: view.searching()
+    }
+    Label {
+        objectName: "say"
+        visible: text !== "" && view.style !== "" && view.state.phase !== "guiding"
+        anchors { top: pill.bottom; topMargin: 6; horizontalCenter: pill.horizontalCenter }
+        text: view.state.problem ? Guide.problem(view.state.problem) : view.state.fix === "none" ? "No position" : ""
+        color: Theme.tx2
+        font.pixelSize: 17; font.weight: Font.DemiBold
+        style: Text.Outline
+        styleColor: Theme.bg
     }
     Arrival {
         objectName: "arrival"

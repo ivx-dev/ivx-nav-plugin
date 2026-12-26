@@ -31,6 +31,55 @@ TestCase {
         verify(!pane.search.opened)
         compare(said, ["search", "preview", "start"])
     }
+    function keys(text) { for (const c of text) keyClick(c) }
+    // A real keyboard, beside the keys on the screen and where there are none.
+    function test_typed_data() { return [{ tag: "wide", w: 910, h: 350 }, { tag: "narrow", w: 455, h: 350 }] }
+    function test_typed(row) {
+        pane.width = row.w; pane.height = row.h
+        mouseClick(find("search"))
+        verify(find("query").activeFocus)
+        keys("oldx"); keyClick(Qt.Key_Backspace)
+        compare(pane.search.query, "old"); compare(find("query").text, "old")
+        compare(find("results").count, 1)
+        keyClick(Qt.Key_Return)
+        compare(drive.state.phase, "preview")
+        compare(find("place").text, "Old Library")
+        verify(!find("query").activeFocus)
+        const arrive = find("arrive"), start = find("start")
+        verify(arrive.mapToItem(pane, 0, arrive.height).y <= start.mapToItem(pane, 0, 0).y, "Start does not cover the time")
+        mouseClick(find("cancel")); mouseClick(find("cancel"))
+        verify(!pane.search.opened)
+        pane.width = 910; pane.height = 400
+    }
+    // A route is looked at, and somebody types: it is dropped, and every letter arrives though the state comes anew.
+    function test_typed_over_a_preview() {
+        mouseClick(find("search")); pane.search.type("old"); drive.ask("preview", "library")
+        verify(pane.search.looks)
+        pane.search.query = ""
+        mouseClick(find("query")); verify(find("query").activeFocus)
+        pane.state = Object.assign({}, drive.state, { offer: Object.assign({}, drive.state.offer) })
+        verify(find("query").activeFocus)
+        pane.state = Qt.binding(() => test.drive.state)
+        keys("old")
+        compare(pane.search.query, "old")
+        verify(!pane.search.looks && find("results").visible && find("results").count === 1)
+    }
+    function test_typed_and_tapped() {
+        mouseClick(find("search"))
+        keys("ol")
+        find("keyboard").key("d")
+        compare(find("query").text, "old")
+        keyClick(Qt.Key_Escape)
+        verify(!pane.search.opened)
+    }
+    function test_no_keys_while_driving() {
+        const all = drive
+        pane.state = Qt.binding(() => Object.assign({}, all.state, { parked: false }))
+        mouseClick(find("search"))
+        mouseClick(find("query")); keys("old")
+        compare(pane.search.query, "")
+        pane.state = Qt.binding(() => all.state)
+    }
     function test_nothing_found() {
         mouseClick(find("search"))
         pane.search.type("qqq")

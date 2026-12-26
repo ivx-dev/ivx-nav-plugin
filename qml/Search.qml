@@ -3,7 +3,7 @@ import Navigation.Items
 import "Guide.js" as Guide
 
 // The search of Godwit's NavApp.qml: the field, the keyboard (parked only), the results, the route to look at, Start.
-// Narrower than 880 there is no room for the keyboard: the list alone, for a destination asked for by voice.
+// The field takes a real keyboard at every size. Narrower than 880 there is no room for the keys here: the shell's keyboard comes.
 Rectangle {
     id: search
     required property var state
@@ -24,9 +24,22 @@ Rectangle {
     color: Theme.bg
     visible: opened
 
-    function open() { query = ""; opened = true }
+    // Every way in and out of the field: the keys here, a real keyboard, the shell's keyboard.
+    onQueryChanged: if (words.text !== query) words.text = query
+    function write() {
+        if (!parked) return
+        words.forceActiveFocus()
+        if (!wide) Qt.inputMethod.show()
+    }
+    function leave() { if (words.activeFocus && !wide) Qt.inputMethod.hide(); words.focus = false }
+    function first() { if (rows.length > 0 && !preview) asked("preview", rows[0].id) }
+    readonly property bool looks: !!preview           // each state brings the preview anew: only its coming ends the typing
+    onLooksChanged: if (looks) leave()
+    onOpenedChanged: if (!opened) leave()
+    onWideChanged: if (opened && wide) Qt.inputMethod.hide()
+    function open() { query = ""; opened = true; write() }
     function close() { opened = false; if (preview) asked("drop", null) }
-    function type(q) { query = q; asked("search", q) }
+    function type(q) { if (preview) asked("drop", null); query = q; asked("search", q) }       // who types looks for another place
     // Start was pressed, and the presenter's word is awaited
     property bool started: false
     onStateChanged: if (started && state.phase === "guiding" && !state.offer) { started = false; opened = false }
@@ -40,7 +53,7 @@ Rectangle {
         width: parent.width - 48
         height: parent.height - y - 18
         // The first line stands between the shell's signs, and with them everything else below it
-        readonly property real side: Math.max(0, search.corner.width - 20)
+        readonly property real side: search.width < 500 ? 0 : Math.max(0, search.corner.width - 20)   // beside the middle the shell has no signs here
         readonly property bool under: !search.wide || side > 0
 
         Rectangle {
@@ -66,22 +79,50 @@ Rectangle {
             radius: 28
             color: Theme.track
             Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 22; color: Theme.tx2 }
+            TapHandler { onTapped: search.write() }
             Label {
+                objectName: "hint"
+                visible: search.query === ""
+                x: 54
+                width: parent.width - 64
+                anchors.verticalCenter: parent.verticalCenter
+                text: search.wide ? "Search destinations" : search.parked ? "Destination" : "Typing is available in Park"
+                color: Theme.tx2
+                font.pixelSize: search.wide || search.parked ? 20 : 16
+                elide: Text.ElideRight
+            }
+            TextInput {
+                id: words
                 objectName: "query"
                 x: 54
                 width: parent.width - 54 - (search.query ? 60 : 10)
                 anchors.verticalCenter: parent.verticalCenter
-                text: search.query !== "" ? search.query : search.wide ? "Search destinations" : "Destination"
-                color: search.query !== "" ? Theme.tx : Theme.tx2
+                clip: true
+                color: Theme.tx
+                font.family: Theme.font
                 font.pixelSize: 20
-                elide: search.query !== "" ? Text.ElideLeft : Text.ElideRight
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                // Where the keys are here, the shell's keyboard stays away: it comes for a field that it may write in.
+                readOnly: search.wide || !search.parked
+                onActiveFocusChanged: cursorVisible = activeFocus && search.parked
+                onTextEdited: search.type(text)
+                onAccepted: search.first()
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Escape) { search.close(); event.accepted = true; return }
+                    if (!search.wide || !search.parked || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
+                    if (event.key === Qt.Key_Backspace) search.type(search.query.slice(0, -1))
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) search.first()
+                    else if (event.text !== "" && event.text >= " " && event.key !== Qt.Key_Delete) search.type(search.query + event.text)
+                    else return
+                    event.accepted = true
+                }
             }
             Icon {
                 visible: search.query !== ""
                 anchors.right: parent.right; anchors.rightMargin: 18
                 anchors.verticalCenter: parent.verticalCenter
                 name: "close-circle"; size: 24; color: Theme.tx2
-                TapHandler { onTapped: search.query = "" }
+                TapHandler { onTapped: { search.query = ""; search.write() } }
             }
         }
         Keyboard {
@@ -95,7 +136,7 @@ Rectangle {
             enterEnabled: search.rows.length > 0
             onKey: ch => search.type(search.query + ch)
             onBackspace: search.type(search.query.slice(0, -1))
-            onEnter: search.asked("preview", search.rows[0].id)
+            onEnter: search.first()
         }
         Tile {
             objectName: "locked"
@@ -120,6 +161,7 @@ Rectangle {
             y: !body.under ? 0 : field.height + (search.wide ? 14 : 8)
             width: search.wide ? 380 : parent.width
             height: parent.height - y
+            readonly property bool low: search.wide && height < 260
             Item {
                 id: head
                 width: parent.width
@@ -137,6 +179,7 @@ Rectangle {
                 visible: !search.preview
                 anchors { top: head.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 10; topMargin: 0 }
                 clip: true
+                bottomMargin: !search.wide && Qt.inputMethod.visible ? 170 : 0      // what the shell's keyboard covers can be drawn up
                 spacing: 2
                 model: search.rows.length
                 boundsBehavior: Flickable.StopAtBounds
@@ -194,11 +237,11 @@ Rectangle {
             Column {
                 visible: !!search.preview
                 anchors.top: head.bottom
-                anchors.topMargin: 10
+                anchors.topMargin: right.low ? 0 : 10
                 x: 22
                 width: parent.width - 44
-                spacing: 10
-                Label { objectName: "place"; width: parent.width; text: search.preview ? search.preview.destination : ""; font.pixelSize: 26; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight }
+                spacing: right.low ? 4 : 10
+                Label { objectName: "place"; width: parent.width; text: search.preview ? search.preview.destination : ""; font.pixelSize: 26; font.weight: Font.Bold; wrapMode: Text.WordWrap; maximumLineCount: right.low ? 1 : 2; elide: Text.ElideRight }
                 Label { objectName: "waits"; visible: search.waits; width: parent.width; text: "The route waits for the car's position"; color: Theme.tx2; font.pixelSize: 16; wrapMode: Text.WordWrap }
                 Row {
                     visible: !search.waits
@@ -206,12 +249,12 @@ Rectangle {
                     Num { id: min; objectName: "minutes"; text: Guide.minutes(search.preview ? search.preview.remaining_s : undefined); font.pixelSize: 40; font.weight: Font.Bold }
                     Num { anchors.baseline: min.baseline; text: Guide.distance(search.preview ? search.preview.remaining_m : undefined); color: Theme.tx2; font.pixelSize: 18 }
                 }
-                Label { visible: !search.waits; text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.preview.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
+                Label { objectName: "arrive"; visible: !search.waits; text: "Arrive " + (search.preview ? Guide.clock(new Date(Date.now() + (search.preview.remaining_s || 0) * 1000)) : ""); color: Theme.tx2; font.pixelSize: 16 }
             }
             // To save the place, and to forget it
             Row {
                 visible: !!search.preview
-                anchors { right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 90 }
+                anchors { right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: right.low ? 72 : 90 }
                 spacing: 10
                 component Do: Rectangle {
                     id: it
@@ -229,8 +272,8 @@ Rectangle {
             Rectangle {
                 objectName: "start"
                 visible: !!search.preview && !search.waits
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 22; bottomMargin: 18 }
-                height: 60; radius: 30
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 22; bottomMargin: right.low ? 10 : 18 }
+                height: right.low ? 54 : 60; radius: 30
                 color: Theme.acc
                 Row {
                     anchors.centerIn: parent

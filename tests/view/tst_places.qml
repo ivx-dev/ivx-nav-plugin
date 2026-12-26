@@ -16,7 +16,7 @@ TestCase {
                                       then: { turn: "right", road: "Another Street with a Long Name", in_m: 900 } })
     Place { id: panel; state: test.guiding; style: ""; onAsked: (what, value) => test.last = [what, value] }
 
-    function sizes() { return [[455, 400, true], [640, 400, true], [910, 400, true], [1280, 400, true], [439, 326, false], [894, 326, false]].map(s => ({ tag: s[0] + "x" + s[1], w: s[0], h: s[1], pane: s[2] })) }
+    function sizes() { return [[455, 400, true], [640, 400, true], [910, 400, true], [910, 350, true], [1280, 400, true], [1280, 350, true], [439, 326, false], [894, 326, false]].map(s => ({ tag: s[0] + "x" + s[1], w: s[0], h: s[1], pane: s[2] })) }
     function lay(row, state) {
         panel.width = row.w; panel.height = row.h; panel.corner = row.pane ? Qt.size(100, 60) : Qt.size(0, 0)
         panel.search.opened = false; panel.style = ""; panel.state = state
@@ -42,7 +42,7 @@ TestCase {
         compare(free(names, row), names.length + (row.pane ? 2 : 0))
         verify(findChild(panel, "then").visible)
         verify(!findChild(panel, "distance").truncated)
-        if (row.w >= 700) for (const n of names) verify(apart(box(findChild(panel, n)), Qt.rect(row.w / 2 - 14, row.h / 2 - 14, 28, 28)), "the vehicle is not covered by " + n)
+        if (row.w >= 700) for (const n of names) verify(apart(box(findChild(panel, n)), Qt.rect(row.w / 2 - 14, row.h * panel.map.anchor.y - 14, 28, 28)), "the vehicle is not covered by " + n)
     }
     function test_credit_data() { return sizes().filter(s => s.w >= 700) }
     function test_credit(row) {
@@ -54,10 +54,8 @@ TestCase {
         verify(free(["credit", "arrival", "recenter"], row) >= 3)
     }
     function test_simple_says_data() {
-        return [{ tag: "nothing", state: { phase: "browsing", fix: "valid" }, say: "No destination", where: "" },
-                { tag: "no position", state: { phase: "browsing", fix: "none" }, say: "No destination", where: "No position" },
-                { tag: "there", state: { phase: "arrived", fix: "valid", destination: "Old Library" }, say: "You have arrived", where: "Old Library" },
-                { tag: "no route", state: { phase: "browsing", fix: "valid", problem: "no_route", destination: "Old Library" }, say: "No route found", where: "Old Library" }]
+        return [{ tag: "no maps", state: { phase: "browsing", fix: "valid", maps: false }, say: "No maps installed", where: "" },
+                { tag: "there", state: { phase: "arrived", fix: "valid", destination: "Old Library" }, say: "You have arrived", where: "Old Library" }]
     }
     function test_simple_says(row) {
         for (const size of sizes().filter(s => s.w < 700)) {
@@ -66,6 +64,24 @@ TestCase {
             free(["idle", "search"], size)
             verify(!findChild(panel, "manoeuvre").visible)
         }
+    }
+    // Nobody is guided: the map, in a third of the screen too, with what there is to say under the search.
+    function test_narrow_map_data() {
+        return [{ tag: "nothing", state: { phase: "browsing", fix: "valid" }, say: "" },
+                { tag: "no position", state: { phase: "browsing", fix: "none" }, say: "No position" },
+                { tag: "no route", state: { phase: "browsing", fix: "valid", problem: "no_route", destination: "Old Library" }, say: "No route found" }]
+    }
+    function test_narrow_map(row) {
+        for (const size of sizes().filter(s => s.w < 700).concat([{ w: 455, h: 350, pane: true }])) {
+            lay(size, row.state)
+            verify(panel.map !== null)
+            tryVerify(() => findChild(panel, "idle") === null)      // the other face is gone a moment later
+            panel.style = "file:///nothing/style.json"
+            compare(findChild(panel, "say").text, row.say); compare(findChild(panel, "say").visible, row.say !== "")
+            free(["search", "say", "closer", "farther", "up", "view", "recenter", "credit"], size)
+        }
+        panel.state = guiding          // a drive: turn by turn, as before
+        verify(panel.map === null && findChild(panel, "manoeuvre").visible)
     }
     function test_simple_lost() {
         lay(sizes()[0], Object.assign({}, guiding, { fix: "expired" }))
@@ -76,7 +92,8 @@ TestCase {
     function test_search(row) {
         lay(row, Object.assign({}, guiding, { phase: "browsing", parked: true }))
         panel.search.open()
-        verify(free(["cancel", "results"], row) >= 2)
+        if (row.w >= 500) verify(free(["cancel", "results"], row) >= 2)
+        verify(findChild(panel, "query").width >= 150 && !findChild(panel, "hint").truncated, "the field has room for a name")
         compare(findChild(panel, "keyboard").visible, row.w >= 880)
     }
     function test_no_map() {

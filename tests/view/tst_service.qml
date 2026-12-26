@@ -105,7 +105,8 @@ TestCase {
         compare(findChild(made(cards, { phase: "browsing", fix: "none", maps: false }), "road").text, "No maps installed")
         pane.width = 455
         pane.model.state = { phase: "browsing", fix: "valid", maps: true }
-        compare(findChild(pane, "say").text, "No destination")
+        verify(pane.place.map !== null)
+        tryVerify(() => findChild(pane, "idle") === null)
     }
     function test_no_signs_over_the_search() {
         const pane = made(panes)
