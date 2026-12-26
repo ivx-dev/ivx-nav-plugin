@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <chrono>
 #include <csignal>
+#include <ctime>
+#include <fcntl.h>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -126,7 +128,7 @@ static void run(const char* program, const std::string& maps, const std::string&
         std::_Exit(127);
     }
 }
-static void end() { kill(process, SIGKILL); waitpid(process, nullptr, 0); process = 0; }
+static void end(int how = SIGKILL) { kill(process, how); waitpid(process, nullptr, 0); process = 0; }
 static NavPromptAnswer prompt() { return ask<NavPromptAnswer>(NavPromptNext{}); }
 static std::string road(const system_navigation_NavManoeuvre& m) { return m.road; }
 
@@ -300,12 +302,31 @@ int main(int, char** argv) {
     CHECK(now().phase == NAV_BROWSING && fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
     s = settled();
     CHECK(s.phase == NAV_GUIDING && std::string(s.destination_name) == "Old Library" && !s.has_offer && s.has_next);
-    CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);
+    // Ended in order and started anew: it goes on too, also when it was ended again before there was a fix.
     logged += noted();
-    end();
+    end(SIGTERM);
+    run(argv[1], town, log);
+    CHECK(now().phase == NAV_BROWSING);
+    end(SIGTERM);
+    run(argv[1], town, log);
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK);
+    s = settled();
+    CHECK(s.phase == NAV_GUIDING && std::string(s.destination_name) == "Old Library");
+    // Turned on again later: it does not.
+    end(SIGTERM);
+    const std::string ended = std::string(getenv("TEST_TMPDIR")) + "/run/navigation/goes-on.ended";
+    const timespec late[2] = {{::time(nullptr) - 121, 0}, {::time(nullptr) - 121, 0}};
+    CHECK(::utimensat(AT_FDCWD, ended.c_str(), late, 0) == 0);
     run(argv[1], town, log);
     CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK && settled().phase == NAV_BROWSING);
-    std::puts("PASS RT-11 a preview while guided; killed, guidance goes on with the next fix; stopped, it does not");
+    s = to("library");
+    CHECK(start(s.preview) == PLUGIN_OK && now().phase == NAV_GUIDING);
+    CHECK(ask<NavigationAnswer>(NavStop{}).reason == PLUGIN_OK);
+    logged += noted();
+    end(SIGTERM);
+    run(argv[1], town, log);
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK && settled().phase == NAV_BROWSING);
+    std::puts("PASS RT-11 a preview while guided; killed or started anew, guidance goes on with the next fix; stopped, or turned on again later, it does not");
     CHECK(preview(ask<NavPlaces>(NavPlacesAsk{}).kept[1].place.id) == PLUGIN_OK);   // without a search
     s = settled();
     CHECK(s.phase == NAV_PREVIEW && std::string(s.destination_name) == "Old Library" && s.kept[0]);

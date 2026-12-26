@@ -11,7 +11,7 @@ bazel_dep(name = "rules_python", version = "1.7.0")
 bazel_dep(name = "ivx_hmi", version = "0.0.0")
 git_override(
     module_name = "ivx_hmi",
-    commit = "3e6bde0c83ac0e6974e6052307030cf55863b456",
+    commit = "d6d104ccf5f0d01980aa1e9d4fd9044d6048aad0",
     remote = "https://github.com/ivx-dev/ivx-hmi.git",
 )
 
@@ -38,7 +38,7 @@ git_override(
 bazel_dep(name = "pero_theia", version = "0.1.0")
 git_override(
     module_name = "pero_theia",
-    commit = "12b7ff0b84695909acf85ad00c6a293bb349828c",
+    commit = "6410273fb19c2f140de21694c91b2f0f65e8c5f3",
     remote = "https://github.com/perotheia/theia.git",
 )
 

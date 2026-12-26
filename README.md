@@ -82,12 +82,13 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
   allowed is IVI Core's word (`model.typing`), which asks State Management;
 - **the search: an index of our own** (`impl/Search.cc`), the bundle's `search.sqlite`, made by `maps/search.py`: towns, streets,
   and things with a name or of a kind (`maps/kinds.json`: "Tankstelle", "benzinărie ploiești"). Words may be begun only,
-  without accents, in another language that OpenStreetMap has, or with a slip or two; the nearer and the larger come first.
+  without accents, in another language that OpenStreetMap has, or with a slip or two. The near place comes before the far one of the
+  same word ("victoriei" is Calea Victoriei here before a Victoriei elsewhere); a town is found from afar; a street stands once in its town.
   Castles and hospitals of several outlines too, by a place on one of them. No house numbers. What is looked for is kept nowhere;
 - **beside the way**: 50 m from it for three seconds, and a new one is worked out by itself, once for every 50 m driven; until it is
   there nothing is said of the old one. It begins where the car is heading, not with a turn back;
-- **after a crash** guidance goes on with the next fix, to where it was guiding (`goes-on` in the plugin's `run` folder, gone with the
-  car's start). If that is what ends the process, the next one begins with nothing (ivx-hmi `plugins/common/Kept.h`);
+- **after a crash, and when the process is started anew,** guidance goes on with the next fix, to where it was guiding (`goes-on` in
+  the plugin's `run` folder, gone with the car's start); after an orderly end for two minutes, not when it is turned on again later. If that is what ends the process, the next one begins with nothing (ivx-hmi `plugins/common/Kept.h`);
 - **a way to look at while another is guided**: `offer` in the state, with `Start`, or `Drop`, which leaves the guidance alone;
 - for tests alone (`stand_ins`): five invented places, whose answer comes with `SearchDone`;
 - the prompt: made 200 m before a manoeuvre, lasting 10 s.

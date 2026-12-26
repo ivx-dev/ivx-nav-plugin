@@ -397,7 +397,7 @@ bool range(double v, double most) { return std::isfinite(v) && v >= -most && v <
 void NavigationPlugin::init(NavigationPluginState& s) {
     s.start = ivx::plugin::newStart();
     s.places = std::make_unique<KeptPlaces>(ivx::plugin::folder(ivx::plugin::Folder::State, "navigation") + "/places");
-    s.goesOn = std::make_unique<ivx::plugin::Kept>("navigation");
+    s.goesOn = std::make_unique<ivx::plugin::Kept>("navigation", 120);    // started anew during a drive, and not turned on again later
     if (system_navigation_NavPlace to{}; read(s.goesOn->before(), to)) s.resume = to;
     pg_watch<NavigationState>([this] { rt::post_info(*this, "listeners"); });
     const auto params = rt::get_config().node(kNodeName);
