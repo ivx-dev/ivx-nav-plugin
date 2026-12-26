@@ -30,7 +30,8 @@ SRCREV_statsd = "b60bc7bb930df664b4ab9573ad8bee80d29dc72d"
 SRCREV_tz = "a6cb1a1cebcc96269a02b25323c1a9424e3349a8"
 SRCREV_unordered_dense = "73f3cbb237e84d483afafc743f1f14ec53e12314"
 SRCREV_vtzero = "d4e8e099a32c37dfb54c04539ce73851bbe35917"
-SRCREV_FORMAT = "own"
+# Both are in the version: the package is built with ivx-hmi's sources and asks for just that base, and two contents never have one version.
+SRCREV_FORMAT = "own_hmi"
 PV = "0.1+git"
 S = "${UNPACKDIR}/own"
 
