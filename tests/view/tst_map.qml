@@ -36,6 +36,19 @@ TestCase {
         pane.map.follow = true
         tryCompare(pane.map.canvas, "moving", false, 3000)
     }
+    // The window beside it moves: the vehicle is at its place at every width. That the renderer is touched on the drawing thread
+    // alone is not seen here: only a map library with its checks on, as the car's image has it, ends the program for that.
+    function test_anotherWidthWhileItIsDrawn() {
+        const map = createTemporaryObject(maps, test, { style: pane.map.style })
+        tryCompare(map.canvas, "loaded", true, 10000)
+        map.state = { phase: "browsing", fix: "valid", latitude: 59.915, longitude: 10.74, heading: 0 }
+        for (const width of [455, 910, 1280, 910, 640, 455, 1280]) {
+            map.width = width
+            wait(60)
+            tryCompare(map.canvas, "moving", false, 3000)
+            tryVerify(() => Math.abs(map.canvas.vehicle.x - width * map.anchor.x) < 2, 3000, width + ": " + map.canvas.vehicle.x)
+        }
+    }
     function settled() { tryCompare(pane.map.canvas, "moving", false, 3000); wait(450) }        // and its movements ended
     function test_vehicle_stands_at_its_anchor_data() { return [{ tag: "910", w: 910 }, { tag: "1280", w: 1280 }] }
     function test_vehicle_stands_at_its_anchor(row) {

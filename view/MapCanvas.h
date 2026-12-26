@@ -90,6 +90,7 @@ private:
     double m_zoom = 15, m_pitch = 0, m_turned = 0;
     double m_home = 0, m_homeLatitude = 0, m_homeLongitude = 0;
     bool m_follow = true, m_loaded = false, m_failed = false, m_styled = false, m_moving = false, m_placed = false;
+    bool m_sized = false;  // it has another size than the map was drawn with
     Place m_from, m_to, m_shown;
     double m_awayLatitude = 0, m_awayLongitude = 0;  // of the camera from the vehicle, when following began again
     QElapsedTimer m_since, m_backSince;

@@ -34,3 +34,4 @@ target_include_directories(tst_views PRIVATE host)
 views(tst_views)
 target_link_libraries(tst_views PRIVATE navigationitems Qt6::QuickTest Qt6::Network)
 add_test(NAME views COMMAND tst_views -input ${CMAKE_CURRENT_SOURCE_DIR}/tests/view)
+set_tests_properties(views PROPERTIES ENVIRONMENT QSG_RENDER_LOOP=threaded)  # as in the car: the map is drawn on a thread of its own

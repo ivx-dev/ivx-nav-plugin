@@ -315,7 +315,9 @@ void MapCanvas::geometryChange(const QRectF& now, const QRectF& before) {
     if (now.size() == before.size()) return;
     make();
     if (!m_map || now.isEmpty()) return;
-    m_map->resize(now.size().toSize().expandedTo({Least, Least}), window() ? window()->effectiveDevicePixelRatio() : 1);
+    // The map takes its size where it is drawn (MapNode::render): its renderer belongs to that thread and ends the program when
+    // it is touched from this one. The camera is set for the new size, and once more when the map has it.
+    m_sized = true;
     camera();
 }
 
@@ -331,6 +333,7 @@ QSGNode* MapCanvas::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     }
     if (!node) node = new MapNode(m_map);
     node->render(window(), QSizeF(width(), height()).toSize().expandedTo({Least, Least}), window()->effectiveDevicePixelRatio());
+    if (std::exchange(m_sized, false)) QMetaObject::invokeMethod(this, &MapCanvas::camera, Qt::QueuedConnection);
     return node;
 }
 
