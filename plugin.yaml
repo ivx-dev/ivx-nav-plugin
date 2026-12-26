@@ -14,7 +14,7 @@ view:
   order: 12
   look: own                # TrailCurrent Godwit's, the owner's choice
   one_face: "it has two, in one root (qml/Place.qml): how the map was looked at is kept over the change"
-  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}, {id: pane, kind: pane, folded: returns, head: false, edge: true}]
+  presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}, {id: pane, kind: pane, folded: returns, priority: 1, head: false, edge: true}]
 system:
   folders: [run, state]    # where it is guiding to, for after a crash; the saved places and the last destinations
   memory_mb: 512           # its heap and what of the maps is read; the maps are files that it maps

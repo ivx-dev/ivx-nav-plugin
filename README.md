@@ -87,6 +87,8 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
   Castles and hospitals of several outlines too, by a place on one of them. No house numbers. What is looked for is kept nowhere;
 - **beside the way**: 50 m from it for three seconds, and a new one is worked out by itself, once for every 50 m driven; until it is
   there nothing is said of the old one. It begins where the car is heading, not with a turn back;
+- **the left window is navigation's** (`priority: 1` in `plugin.yaml`, ivx-docs HMI 20.11d): no opening takes it from there, a film or
+  the radio goes on in the middle. IVI Core knows the key from ivx-hmi 94528ba on; an older one refuses the plugin;
 - **after a crash, and when the process is started anew,** guidance goes on with the next fix, to where it was guiding (`goes-on` in
   the plugin's `run` folder, gone with the car's start); after an orderly end for two minutes, not when it is turned on again later. If that is what ends the process, the next one begins with nothing (ivx-hmi `plugins/common/Kept.h`);
 - **a way to look at while another is guided**: `offer` in the state, with `Start`, or `Drop`, which leaves the guidance alone;
