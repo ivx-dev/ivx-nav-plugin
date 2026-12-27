@@ -1,5 +1,5 @@
 # What navigation reads (NavigationPlugin_handlers.cc, signals()). It sets nothing.
-group:theia
+group:ivx-navigation
 read:Vehicle.CurrentLocation.Latitude
 read:Vehicle.CurrentLocation.Longitude
 read:Vehicle.CurrentLocation.Heading

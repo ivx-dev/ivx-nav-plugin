@@ -38,10 +38,12 @@ file(WRITE ${tree} "${lifted}")
 
 # What the QML shows beside itself, and the items it is made of, in the view's folder.
 file(GLOB assets CONFIGURE_DEPENDS qml/*.js qml/assets/*.png qml/assets/icons/*.svg qml/assets/fonts/*.ttf)
-qt_add_resources(NavigationView navigation_assets PREFIX /qt/qml/Navigation/View BASE qml FILES ${assets})
+ivx_plugin_version(version ${CMAKE_CURRENT_SOURCE_DIR}/plugin.yaml)
+qt_add_resources(NavigationView navigation_assets PREFIX /qt/qml/Navigation/View/${version} BASE qml FILES ${assets})
 target_link_libraries(NavigationView PRIVATE navigationitems)
+target_compile_definitions(navigationitems PRIVATE NAVIGATION_VERSION="/${version}")
 target_link_options(NavigationView PRIVATE "-Wl,-rpath,$ORIGIN")
-install(TARGETS navigationitems LIBRARY DESTINATION ${CMAKE_INSTALL_DATADIR}/ivx/plugins/navigation/view/${CMAKE_SYSTEM_PROCESSOR})
+install(TARGETS navigationitems LIBRARY DESTINATION ${CMAKE_INSTALL_DATADIR}/ivx/plugins/navigation/view/${CMAKE_SYSTEM_PROCESSOR}/${version})
 
 # IVI Core loads a module's Simple.qml and Full.qml by itself, as roots with its `model` (ivi-core/README.md): ours are Panel, Pane and Card.
 foreach(root Simple Full)
