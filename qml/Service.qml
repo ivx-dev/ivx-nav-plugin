@@ -8,7 +8,8 @@ QtObject {
     // Typing is allowed while the car is known to be parked: IVI Core's word. What is shown while the presenter is away may be old.
     readonly property var state: Object.assign({ phase: "browsing", fix: "none" }, model.state, { parked: model.typing === true, kept_places: places },
                                                model.available || !model.state.fix || model.state.fix === "none" ? {} : { fix: "expired" })
-    readonly property string style: model.state.style || ""
+    // The map by day or by night: IVI Core's word (ivx-docs IVX-HMI-DAY); an older one that says none has the night. maps/build.sh makes both.
+    readonly property string style: model.state.styles ? model.state.styles + (model.mode === "day" ? "/3d" : "/night") + "/style.json" : ""
     property var route: []
 
     // The line of a way is read once for each number.

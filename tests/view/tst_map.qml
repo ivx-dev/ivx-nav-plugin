@@ -49,6 +49,51 @@ TestCase {
             tryVerify(() => Math.abs(map.canvas.vehicle.x - width * map.anchor.x) < 2, 3000, width + ": " + map.canvas.vehicle.x)
         }
     }
+    // Day and night change while a hand has moved the map: it stays where it was, as near and as turned as it was, and the way is drawn.
+    function test_day_and_night_keep_the_look_data() { return [{ tag: "to day", from: true }, { tag: "to night", from: false }] }
+    function test_day_and_night_keep_the_look(row) {
+        const at = { phase: "guiding", fix: "valid", latitude: 59.915, longitude: 10.74, heading: 90 }
+        const map = createTemporaryObject(maps, test, { style: bench.town(row.from), state: at, headingUp: true, threeD: true,
+                                                        route: [[59.915, 10.72], [59.915, 10.74], [59.915, 10.76]] })
+        const canvas = map.canvas, light = c => c.r + c.g + c.b
+        const looks = night => {                                // the corner's ground or house, and the way's green
+            const seen = grabImage(map)
+            let sum = 0, way = 0
+            for (let x = 5; x < 900; x += 5) for (let y = 5; y < 395; y += 5) {
+                const c = seen.pixel(x, y)
+                sum += light(c)
+                if (c.g > c.r + 0.15 && c.g > c.b + 0.15) ++way
+            }
+            return (sum / (179 * 78) < 1.2) === night && way > 20
+        }
+        tryCompare(canvas, "loaded", true, 10000)
+        map.zoomBy(1)
+        tryCompare(canvas, "zoom", map.level); tryCompare(canvas, "pitch", 55); tryCompare(canvas, "turned", 1); tryCompare(canvas, "moving", false, 3000)
+        canvas.drag(Qt.point(120, 60)); canvas.pinch(1.2, Qt.point(300, 200))
+        tryVerify(() => looks(row.from), 5000)
+        const before = [canvas.vehicle.x, canvas.vehicle.y, canvas.zoom, canvas.bearing, canvas.pitch, map.level]
+        verify(Math.abs(before[0] - 455) > 50)
+        map.style = bench.town(!row.from)
+        tryCompare(canvas, "loaded", true, 10000)
+        tryVerify(() => looks(!row.from), 5000)
+        const after = [canvas.vehicle.x, canvas.vehicle.y, canvas.zoom, canvas.bearing, canvas.pitch, map.level]
+        for (let i = 0; i < 6; ++i) fuzzyCompare(after[i], before[i], 0.01, i + ": " + after + " was " + before)
+        verify(!canvas.follow); compare(canvas.route.length, 3)
+        map.recenter()
+        tryCompare(canvas, "moving", false, 3000)
+        tryVerify(() => Math.abs(canvas.vehicle.x - 455) < 2, 3000)
+    }
+    // Without a fix the map is of its region, or wherever a hand took it: not the region again with the other style.
+    function test_day_and_night_before_there_is_a_place() {
+        const of = night => JSON.stringify(Object.assign(JSON.parse(bench.town(night)), { center: [10.73, 59.92], zoom: 11.4 }))
+        const map = createTemporaryObject(maps, test, { style: of(true) })
+        tryCompare(map.canvas, "loaded", true, 10000)
+        map.zoomBy(2)
+        tryCompare(map.canvas, "zoom", 13)
+        map.style = of(false)
+        tryCompare(map.canvas, "loaded", true, 10000)
+        compare(map.level, 13); compare(map.canvas.zoom, 13)
+    }
     function settled() { tryCompare(pane.map.canvas, "moving", false, 3000); wait(450) }        // and its movements ended
     function test_vehicle_stands_at_its_anchor_data() { return [{ tag: "910", w: 910 }, { tag: "1280", w: 1280 }] }
     function test_vehicle_stands_at_its_anchor(row) {

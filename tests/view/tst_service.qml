@@ -13,6 +13,7 @@ TestCase {
     component Model: QtObject {
         property bool available: true
         property bool typing: false
+        property string mode: "night"
         property var state: ({})
         property var calls: []                       // [operation, arguments, answer]
         property bool full: false                    // 8 calls under way: no more is taken
@@ -47,6 +48,23 @@ TestCase {
         card.model.scheme = day
         compare(String(frame.color), day.bg); compare(String(frame.border.color), day.line)
         compare(String(line.ground), day.surface); compare(String(line.words), day.text); compare(String(line.second), day.muted)
+    }
+    // The map's style is that of IVI Core's mode, in every face that has a map; none said (an older one): the night.
+    function test_map_follows_day_and_night() {
+        const at = "file:///data/maps/current/share/styles"
+        for (const what of [panes, panels]) {
+            const face = made(what, { phase: "browsing", fix: "none", styles: at })
+            const map = findChild(face, "canvas")
+            compare(map.style, at + "/night/style.json")
+            face.model.mode = "day"
+            compare(map.style, at + "/3d/style.json"); compare(findChild(face, "canvas"), map)
+            face.model.mode = "night"
+            compare(map.style, at + "/night/style.json")
+            face.model.mode = ""
+            compare(map.style, at + "/night/style.json")
+            face.model.state = { phase: "browsing", fix: "none" }
+            compare(map.style, "")                          // no maps
+        }
     }
     function test_nothing_known_yet() {
         for (const what of [panes, panels, cards]) {

@@ -13,7 +13,7 @@
 class Bench : public QObject {
     Q_OBJECT
 public:
-    Q_INVOKABLE QString town() const { return town::style(); }
+    Q_INVOKABLE QString town(bool night = true) const { return town::style(night); }
     Q_INVOKABLE QObject* drive() { return new Drive(this); }
     Q_INVOKABLE int held() const { return navigation::held(); }
     // What the map's library makes of this address.

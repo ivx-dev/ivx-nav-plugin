@@ -77,6 +77,7 @@ protected:
 private:
     struct Place { double latitude = 0, longitude = 0, heading = 0; };
     void make();
+    void dress(const QString& style);
     void camera();
     void drawRoute();
     void onChange(QMapLibre::Map::MapChange change);

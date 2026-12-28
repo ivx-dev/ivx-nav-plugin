@@ -113,7 +113,7 @@ QVariantMap NavigationInView::map(const State& s) {
                                  {"waits", s.offer.distance_m == 0 && s.offer.duration_s == 0}};  // for the car's position
     if (s.problem == NAV_NO_ROUTE) m["problem"] = "no_route";
     if (s.problem == NAV_NO_ROUTING) m["problem"] = "no_routing";
-    if (s.maps[0]) m["style"] = "file://" + QString::fromUtf8(s.maps) + "/share/styles/night/style.json";
+    if (s.maps[0]) m["styles"] = "file://" + QString::fromUtf8(s.maps) + "/share/styles";  // which of them: qml/Service.qml
     if (s.phase != NAV_BROWSING) {
         const bool ahead = s.phase == NAV_PREVIEW;  // nothing of it is driven
         m["distance_m"] = s.distance_m;

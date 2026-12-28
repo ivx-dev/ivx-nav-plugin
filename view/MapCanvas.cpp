@@ -22,6 +22,7 @@ constexpr qint64 LongestSpan = 1500;    // ms: a fix that comes later than this 
 constexpr double ZoomLeast = 3, ZoomMost = 18;
 constexpr qint64 Back = 300;            // ms: the way back to the vehicle
 
+QString read(const QString& style) { return style.isEmpty() || style.startsWith('{') ? style : navigation::style(style); }
 double turn(double from, double to) { return std::remainder(to - from, 360.0); }
 
 // Draws in the scene's own OpenGL context, on its render thread, while the application's thread waits.
@@ -99,20 +100,28 @@ void MapCanvas::make() {
         m_failed = true;
         emit loadedChanged();
     });
-    const QString text = m_style.startsWith('{') ? m_style : navigation::style(m_style);
+    const QString text = read(m_style);
     if (text.isEmpty()) {
         qWarning("the map: its style cannot be read");
         m_failed = true;
         emit loadedChanged();
     } else {
-        const auto said = QJsonDocument::fromJson(text.toUtf8()).object();
-        const auto at = said["center"].toArray();
-        m_home = at.size() == 2 ? said["zoom"].toDouble() : 0;
-        m_homeLongitude = at[0].toDouble(), m_homeLatitude = at[1].toDouble();
-        m_map->setStyleJson(text);
-        emit homeChanged();
+        dress(text);
     }
     camera();
+}
+
+// The map in this style, the text of one. Where it is looked at does not change with it; the way is drawn anew (onChange).
+void MapCanvas::dress(const QString& style) {
+    const auto said = QJsonDocument::fromJson(style.toUtf8()).object();
+    const auto at = said["center"].toArray();
+    const double home = at.size() == 2 ? said["zoom"].toDouble() : 0, longitude = at[0].toDouble(), latitude = at[1].toDouble();
+    const bool other = home != m_home || longitude != m_homeLongitude || latitude != m_homeLatitude;
+    m_home = home, m_homeLongitude = longitude, m_homeLatitude = latitude;
+    m_map->setStyleJson(style);
+    if (!other) return;  // day and night are of one region
+    camera();
+    emit homeChanged();
 }
 
 void MapCanvas::setStyle(const QString& style) {
@@ -121,6 +130,8 @@ void MapCanvas::setStyle(const QString& style) {
     emit styleChanged();
     m_loaded = m_failed = m_styled = false;
     emit loadedChanged();
+    // Day and night: the same map, so that a hand's place, its zoom and its turn stay (IVX-HMI-DAY).
+    if (const QString text = m_map ? read(style) : QString(); !text.isEmpty()) return dress(text), update();
     m_map.reset();
     make();
     update();
