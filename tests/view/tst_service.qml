@@ -16,6 +16,7 @@ TestCase {
         property var state: ({})
         property var calls: []                       // [operation, arguments, answer]
         property bool full: false                    // 8 calls under way: no more is taken
+        property var scheme: ({})                    // IVI Core's colours of the mode (ivi-core/Scheme.h); none: an older one
         function call(operation, args, answer) {
             if (full) return false
             calls.push([operation, args, answer])
@@ -33,6 +34,20 @@ TestCase {
     readonly property var guiding: ({ phase: "guiding", fix: "valid", latitude: 59.9, longitude: 10.7, heading: 90, way: 3, destination: "Old Library",
                                       remaining_m: 900, remaining_s: 120, next: { turn: "left", road: "Hill Road", in_m: 300 } })
 
+    // On Home the card draws in the System UI's colours, day or night (IVX-HMI-DAY); without them, in the navigation's own.
+    function test_card_on_home_follows_day_and_night() {
+        const night = { mode: "night", bg: "#002b36", surface: "#073642", line: "#073642", text: "#93a1a1", muted: "#839496" }
+        const day = { mode: "day", bg: "#fdf6e3", surface: "#eee8d5", line: "#eee8d5", text: "#073642", muted: "#586e75" }
+        const card = made(cards, { phase: "browsing", fix: "valid" })
+        const frame = card.frame, line = card.line
+        compare(String(frame.color), String(Theme.bg))                      // no scheme: the navigation's own
+        card.model.scheme = night
+        compare(String(frame.color), night.bg); compare(String(frame.border.color), night.line)
+        compare(String(line.ground), night.surface); compare(String(line.second), night.muted)
+        card.model.scheme = day
+        compare(String(frame.color), day.bg); compare(String(frame.border.color), day.line)
+        compare(String(line.ground), day.surface); compare(String(line.words), day.text); compare(String(line.second), day.muted)
+    }
     function test_nothing_known_yet() {
         for (const what of [panes, panels, cards]) {
             const face = made(what)
