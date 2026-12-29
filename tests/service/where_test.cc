@@ -60,7 +60,13 @@ int main(int argc, char** argv) {
 
     IS(A + "Do you mean Strada Salcâmilor in Copăceni?", {"", "Strada Salcâmilor", "", "Turda"});     // only in the village beside it
     IS(A + "Do you mean Strada Nicolae Galea in Copăceni?", {"", "Strada Nicolae Cânea", "", "Copăceni"});
-    IS(C + "Strada Nicolae Galea, Copăceni", {"", "Strada Nikolae Galea", "", "Copăceni"});
+    // The street is in one of two of a name: which one that is, is said; not where the car is in it, nor of a city with a small namesake whose house is there.
+    IS(C + "Strada Nicolae Galea, Copăceni | There is another Copăceni; this one is near Turda, 48 kilometres from here.", {"", "Strada Nikolae Galea", "", "Copăceni"});
+    IS(C + "Strada Salcâmilor 2, Copăceni | Number 4 isn't on the map, so it goes to number 2. There is another Copăceni; this one is near Turda, 48 kilometres from here.", {"", "Strada Salcâmilor", "4", "Copăceni"});
+    IS(A + "Do you mean Strada Salcâmilor in Copăceni?", {"", "Strada Salcâmilor", "80", "Copăceni"});
+    IS(C + "Calea Victoriei 12, București", {"", "Calea Victoriei", "12", "Bucharest"});
+    IS(C + "Strada Lipscani, București | Number 5 isn't on the map, so it goes to the street. There is another București; this one is 65 kilometres from here.", {"", "Strada Lipscani", "5", "Bucharest"});
+    is(told(*land, {"", "Strada Nicolae Galea", "", "Copăceni"}, Point{60.4201, 10.1501}), C + "Strada Nicolae Galea, Copăceni", __LINE__);
 
     // The house: that one, with its letter, between two that are known, a name that has a number itself; else the nearest, or the street, and it is said.
     IS(C + "Strada Lalelelor 12A, Timișoara", {"", "Strada Lalelelor", "12 a", ""});

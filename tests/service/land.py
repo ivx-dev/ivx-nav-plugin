@@ -2,9 +2,10 @@
 the names of real ones, for how those are said and misheard; nothing in it is where it really is. Run by hand as town.py; its result in land/ is kept.
 
 Timișoara is at 60.0 N 10.0 E, Turda and Cluj-Napoca to the north, București to the east, Baia between them and Baia Mare behind; two villages Poiana
-about as far away as each other. No road leads to Insula, nor to Copăceni, which is 2 km from Turda."""
-import json, pathlib, subprocess, sys, tarfile, tempfile
+about as far away as each other. No road leads to Insula, nor to Copăceni, which is 2 km from Turda and has a namesake far away."""
+import json, pathlib, subprocess, sys, tempfile
 import osmium
+from neutral import neutral
 
 here = pathlib.Path(__file__).resolve().parent / "land"
 nodes, ways, count = {}, [], 0
@@ -63,6 +64,9 @@ island = grid(61.5, 13.0, ["Strada Farului"], ["Strada Portului", "Strada Plajei
 node(61.5005, 13.0005, place="village", name="Insula")
 grid(60.42, 10.15, ["Strada Salcâmilor"], ["Strada Nicolae Galea", "Strada Fântânii"])     # beside Turda, without a road
 node(60.4205, 10.1505, place="village", name="Copăceni")
+node(60.6, 9.0, place="village", name="Copăceni")              # a namesake of which the map has no streets
+houses(60.42, 10.146, "Strada Salcâmilor", ["2"])
+node(60.7, 9.0, place="village", name="București")             # a small namesake of a city
 
 houses(59.996, 9.996, "Strada Lalelelor", ["1", "3", "5", "7", "2", "4", "6", "8", "10", "12", "12A", "16"])
 houses(60.002, 9.996, "Strada 1 Decembrie 1918", ["1", "3", "5"])
@@ -93,13 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["valhalla_build_tiles", "-c", config, pbf], check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["valhalla_build_extract", "-c", config, "-O"], check=True, stdout=subprocess.DEVNULL)
     (here / "valhalla").mkdir(parents=True, exist_ok=True)
-    raw = bytearray(tar.read_bytes())                               # nobody's name in it, and every tile where the file's own index says
-    for m in tarfile.open(tar):
-        for at in {m.offset, m.offset_data - 512}:
-            raw[at + 265:at + 329] = bytes(64)
-            raw[at + 148:at + 156] = b" " * 8
-            raw[at + 148:at + 156] = b"%06o\0 " % sum(raw[at:at + 512])
-    (here / "valhalla/valhalla_tiles.tar").write_bytes(raw)
+    (here / "valhalla/valhalla_tiles.tar").write_bytes(neutral(tar))
     settings = json.loads(config.read_text())
     settings["mjolnir"] = {k: v for k, v in settings["mjolnir"].items() if not isinstance(v, str)}    # no paths of this machine
     (here / "valhalla/valhalla.json").write_text(json.dumps(settings, indent=1) + "\n")

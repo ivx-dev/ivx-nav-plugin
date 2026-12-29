@@ -22,6 +22,6 @@ int main(int argc, char** argv) {
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         const auto* one = is.found.empty() ? nullptr : &is.found[0];
         std::printf("%d|%d|%s|%s|%.5f|%.5f|%.0f|%s\n", int(is.is), one ? int(one->house) : 0, one ? name(*one).c_str() : "", one ? one->other.c_str() : "", one ? one->place.latitude : 0,
-                    one ? one->place.longitude : 0, ms, question(is).c_str());
+                    one ? one->place.longitude : 0, ms, (is.is == Where::Is::Clear ? houseNote(is.found[0], is.number) : question(is)).c_str());
     }
 }

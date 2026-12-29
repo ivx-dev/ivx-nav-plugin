@@ -66,6 +66,7 @@ static NavTripAnswer save(const Keep& k) {
     m.here = k.here, m.choice = k.choice;
     return ask<NavTripAnswer>(m);
 }
+static NavPlaceIs place(const std::string& id) { NavPlaceAsk m{}; put(m.place, id); return ask<NavPlaceIs>(m); }
 static NavTripAnswer forget(const std::string& name) { NavUnsave m{}; put(m.name, name); return ask<NavTripAnswer>(m); }
 
 // Her words, the clock's as @.
@@ -151,6 +152,12 @@ int main(int, char** argv) {
     stopped();
     SAY("Strada Unirii 9 in Turda.", go({"", "Strada Unirii", "9", "Turda"}), NAV_GO_STARTED, "Number 9 isn't on the map, so it goes to the street\\. To Strada Unirii, Turda" + How);
     stopped();
+    SAY("Strada Lipscani 5 in Bucharest.", go({"", "Strada Lipscani", "5", "Bucharest"}), NAV_GO_STARTED,
+        "Number 5 isn't on the map, so it goes to the street\\. There is another București; this one is 65 kilometres from here\\. To Strada Lipscani, București" + How);
+    stopped();
+    SAY("Strada Fântânii in Copăceni.", go({"", "Strada Fântânii", "", "Copăceni"}), NAV_GO_STARTED,
+        "There is another Copăceni; this one is near Turda, 48 kilometres from here\\. To Strada Fântânii, Copăceni" + How);
+    stopped();
     SAY("The nearest petrol station.", go({"petrol station"}), NAV_GO_STARTED, "To Nearfuel, Timișoara" + How);
     stopped();
     SAY("Is there parking near me?", go({"parking"}), NAV_GO_STARTED, "To Parking, Timișoara" + How);
@@ -164,6 +171,7 @@ int main(int, char** argv) {
     // ---- Several: one question, and the answer ends it.
     auto t = go({"", "Horea", "", "Cluj"});
     SAY("Horea street in Cluj.", t, NAV_GO_WHICH, "Strada Horea or Aleea Horea\\?");
+    CHECK(place("nothing").reason == PLUGIN_NO_SUCH && place("").reason == PLUGIN_NO_SUCH);
     CHECK(t.choices_count == 2 && t.choices[1].choice == 2 && std::string(t.choices[1].name) == "Aleea Horea" && t.choices[1].away[0] && now().phase == NAV_BROWSING);
     SAY("The second one.", go({"", "", "", "", 2}), NAV_GO_STARTED, "To Aleea Horea, Cluj-Napoca" + How);
     stopped();
@@ -193,6 +201,17 @@ int main(int, char** argv) {
     auto k = save({"home", false, "Strada Lalelelor", "5", "Timișoara"});
     CHECK(k.reason == PLUGIN_OK && std::string(k.state.say) == "Saved as home: Strada Lalelelor 5, Timișoara." && k.state.saved_count == 1 && std::string(k.state.saved[0]) == "home" && ++said);
     CHECK(now().phase == NAV_BROWSING && ask<NavPlaces>(NavPlacesAsk{}).kept[0].saved);
+    {   // what stands behind an id: of a kept place, of a result, of what is looked at
+        const auto kept = place(ask<NavPlaces>(NavPlacesAsk{}).kept[0].place.id);
+        CHECK(kept.reason == PLUGIN_OK && std::string(kept.name) == "Strada Lalelelor 5" && std::string(kept.where) == "Timișoara" && std::strstr(kept.away, "metres"));
+        NavSearch m{};
+        put(m.query, "turda");
+        CHECK(ask<NavigationAnswer>(m).reason == PLUGIN_OK);
+        for (int i = 0; i < 100 && !now().found; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        const std::string id = now().results[0].id;
+        const auto result = place(id);
+        CHECK(result.reason == PLUGIN_OK && result.id == id && std::string(result.name) == "Turda" && std::string(result.away) == "45 kilometres");
+    }
     SAY("Acasă.", go({"acasă"}), NAV_GO_STARTED, "To Strada Lalelelor 5, Timișoara" + How);
     k = save({"Grandma"});                                           // where it is guiding to
     CHECK(k.reason == PLUGIN_OK && k.state.saved_count == 2);

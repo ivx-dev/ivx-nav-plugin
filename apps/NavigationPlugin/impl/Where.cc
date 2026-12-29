@@ -92,11 +92,26 @@ public:
         Where w = decide();
         for (auto& t : w.found)
             if (wish.here) t.away = length(*wish.here, {t.place.latitude, t.place.longitude});
+        if (w.is == Is::Clear && !w.town.empty() && !w.found[0].settlement) tellTown(w.found[0]);
         sqlite3_progress_handler(m_db, 0, nullptr, nullptr);
         return w;
     }
 
 private:
+    // In a town that was said, and another has its name: which one it is, so that a wrong one is heard. Not of the town that the car is in, and not of a
+    // large one with a small namesake, unless the map has not the house there: then it may be the other's.
+    void tellTown(Target& t) {
+        const std::string id = one("select town from p where id=?", std::atoll(t.place.id + 1));
+        const Settled town = around(std::atoll(id.c_str()));
+        if (town.ids.empty() || mine().ids.count(*town.ids.begin())) return;
+        const bool unsure = t.house == Target::House::Street || t.house == Target::House::Other || town.cls >= Village;
+        const auto& all = settlements();
+        if (std::none_of(all.begin(), all.end(), [&](const auto& o) { return o.name == town.name && o.cls <= Village && !town.ids.count(o.id) && (unsure || o.cls <= town.cls); })) return;
+        const std::string near = town.parent ? one("select name from p where id=?", town.parent) : "", away = m_wish->here ? distance(length(*m_wish->here, town.at)) + " from here" : "";
+        if (near.empty() && away.empty()) return;
+        t.namesake = "There is another " + town.name + "; this one is " + (near.empty() || near == town.name ? "" : "near " + near + (away.empty() ? "" : ", ")) + away + ".";
+    }
+
     Where decide() {
         const Words place = split(fold(m_wish->place));
         Words street = streetWords(split(fold(m_wish->street))), town = split(fold(m_wish->town));
@@ -666,9 +681,10 @@ std::string duration(uint32_t seconds) {
 }
 
 std::string houseNote(const Target& t, const std::string& number) {
-    if (t.house == Target::House::Other) return "Number " + number + " isn't on the map, so it goes to number " + t.other + ".";
-    if (t.house == Target::House::Street) return "Number " + number + " isn't on the map, so it goes to the " + (t.settlement ? "village" : "street") + ".";
-    return "";
+    const std::string more = t.namesake.empty() ? "" : " " + t.namesake;
+    if (t.house == Target::House::Other) return "Number " + number + " isn't on the map, so it goes to number " + t.other + "." + more;
+    if (t.house == Target::House::Street) return "Number " + number + " isn't on the map, so it goes to the " + (t.settlement ? "village" : "street") + "." + more;
+    return t.namesake;
 }
 
 std::string question(const Where& w) {

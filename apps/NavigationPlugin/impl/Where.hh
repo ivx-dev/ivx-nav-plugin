@@ -20,6 +20,7 @@ struct Target {
     std::string name;                                                // without a number
     enum class House { NotAsked, There, Other, Street } house = House::NotAsked;     // Other: the nearest that is known; Street: none is
     std::string other;                                               // the number that it is instead
+    std::string namesake;                                            // "There is another Turda; this one is near Cluj-Napoca, 45 kilometres from here."; empty: nothing to say
 };
 struct Where {
     enum class Is {
@@ -45,7 +46,7 @@ double misheard(const std::string& a, const std::string& b);         // of two s
 
 // What she says of it, in English: her model says it in the person's language.
 std::string question(const Where& where);                            // of all but Clear and Nothing
-std::string houseNote(const Target& target, const std::string& number);                           // "Number 14 isn't on the map, so it goes to number 12."; empty: there is none
+std::string houseNote(const Target& target, const std::string& number);                           // "Number 14 isn't on the map, so it goes to number 12.", and the namesake; empty: there is none
 std::string name(const Target& target);                              // "Strada Lalelelor 12, Turda"
 std::string distance(double metres);                                 // "650 metres", "3.4 kilometres", "548 kilometres"
 std::string duration(uint32_t seconds);                              // "8 minutes", "1 hour 20 minutes"
