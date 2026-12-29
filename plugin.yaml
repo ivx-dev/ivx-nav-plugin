@@ -2,7 +2,7 @@
 # No `hosts:`: the one server it ever asks, for a map that a person wants, is named by the car (/etc/ivx/maps.json), not by the plugin.
 name: navigation
 id: 20                     # ivx manifests/addresses.yaml
-version: 0.4.1
+version: 0.4.2
 category: navigation
 description: the map, the way to a destination and guidance to it, offline; its maps are loaded by region
 avatar: avatar.webp
@@ -12,7 +12,7 @@ view:
   title: Navigation
   library: libNavigationView.so
   qml: Navigation.View
-  icon: app
+  icon: navigation
   order: 12
   restart: true            # libnavigationitems.so stays in the process (its types are Qt's, and MapLibre has threads)
   look: own                # TrailCurrent Godwit's, the owner's choice

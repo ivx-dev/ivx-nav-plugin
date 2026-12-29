@@ -44,7 +44,7 @@ SOFTWARE.
 
 | Files | Licence | Whose |
 |---|---|---|
-| `qml/assets/icons/*.svg` | MIT, `qml/assets/icons/LICENSE-ionicons` | Ionicons, © 2015-present Ionic |
+| `qml/assets/icons/*.svg` | MIT, `qml/assets/icons/LICENSE-ionicons` | Ionicons, © 2015-present Ionic; `navigation.svg` is ours |
 | `qml/assets/fonts/Inter-*.ttf` | OFL-1.1, `qml/assets/fonts/LICENSE-inter.txt` | The Inter Project Authors |
 
 ## Used, not in this repository

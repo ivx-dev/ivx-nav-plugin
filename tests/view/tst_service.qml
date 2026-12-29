@@ -184,7 +184,7 @@ TestCase {
         compare(findChild(pane, "say").text, "No maps installed")
         pane.width = 910
         verify(findChild(pane, "fault").visible)
-        compare(findChild(made(cards, { phase: "browsing", fix: "none", maps: false }), "road").text, "No maps installed")
+        compare(findChild(made(cards, { phase: "browsing", fix: "none", maps: false }), "road").text, "no maps installed")
         pane.width = 455
         pane.model.state = { phase: "browsing", fix: "valid", maps: true }
         verify(pane.place.map !== null)

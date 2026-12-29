@@ -27,10 +27,22 @@ TestCase {
     }
     function test_there() {
         show(0, { phase: "arrived", next: undefined })
-        compare(text("road"), "You have arrived: Old Library")
+        compare(text("road"), "arrived at Old Library")
         compare(text("distance"), "")
         verify(!turn.visible)
         compare(findChild(arrival, "eta").text, "You have arrived")
     }
-    function test_nothing() { card.state = { phase: "browsing", fix: "none" }; compare(text("road"), "No destination") }
+    // While it guides nowhere it is as every small card on Home: its sign on a round disc, its title, and what is so on the same baseline.
+    function test_nothing_data() {
+        return [{ tag: "none", is: "no destination" }, { tag: "maps", more: { maps: false }, is: "no maps installed" }, { tag: "way", more: { problem: "no_route" }, is: "no route found" }]
+    }
+    function test_nothing(row) {
+        card.state = Object.assign({ phase: "browsing", fix: "none" }, row.more || {})
+        const title = findChild(card, "title"), so = findChild(card, "road"), sign = findChild(card, "sign")
+        compare(title.text + so.text, "Navigation: " + row.is)
+        verify(sign.radius === sign.width / 2)
+        compare(title.y + title.baselineOffset, so.y + so.baselineOffset)
+        compare(so.color, title.color)
+        show(300); compare(title.text, ""); compare(text("distance"), "0.3 km")
+    }
 }
