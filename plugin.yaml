@@ -20,6 +20,7 @@ view:
   menu:                    # Map is its own page; Maps, the maps of this car by region (qml/Maps.qml), is the panel of its settings
     items:
       - {id: maps, name: Maps}
+  configure: maps          # Settings has a button that opens it
   presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}, {id: pane, kind: pane, folded: returns, priority: 1, head: false, edge: true}]
 system:
   folders: [run, state]    # where it is guiding to, for after a crash; the saved places and the last destinations
