@@ -11,8 +11,14 @@ bazel_dep(name = "rules_python", version = "1.7.0")
 bazel_dep(name = "ivx_hmi", version = "0.0.0")
 git_override(
     module_name = "ivx_hmi",
-    commit = "e58a10403850be3811522433478a07a8151cf7fa",
+    commit = "b45169d8c77f8b9cb15127277816bc2cf5b624db",   # screen, below, moves with it
     remote = "https://github.com/ivx-dev/ivx-hmi.git",
+)
+git_override(
+    module_name = "screen",
+    commit = "b45169d8c77f8b9cb15127277816bc2cf5b624db",
+    remote = "https://github.com/ivx-dev/ivx-hmi.git",
+    strip_prefix = "plugins/screen",
 )
 
 # Bazel ignores the overrides of a dependency: these are ivx-hmi's own at that commit, and move with it.

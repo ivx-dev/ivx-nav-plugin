@@ -2,9 +2,10 @@
 # No `hosts:`: the one server it ever asks, for a map that a person wants, is named by the car (/etc/ivx/maps.json), not by the plugin.
 name: navigation
 id: 20                     # ivx manifests/addresses.yaml
-version: 0.3.0
+version: 0.3.1
 category: navigation
 description: the map, the way to a destination and guidance to it, offline; its maps are loaded by region
+avatar: avatar.webp
 targets: [ivx]
 needs: [ivx-view/2]
 view:
