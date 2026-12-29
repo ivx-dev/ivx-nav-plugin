@@ -33,9 +33,14 @@ Item {
     QtObject { id: memory; property int level: 0; property bool headingUp: false; property bool threeD: false }
 
     Rectangle { anchors.fill: parent; color: Theme.bg }
+    // What lies under the search or the maps is not enabled: a MouseArea does not keep a mouse's press from the TapHandlers under it where a button of
+    // the upper one took it first. So "Look for maps" was a tap on "Where to?" too, whose field brought the keyboard.
+    readonly property bool uncovered: !search.opened && !mapsShown
+    onMapsShownChanged: if (mapsShown) search.leave()      // and its field does not take the focus again when they close
     Loader {
         id: full
         anchors.fill: parent
+        enabled: panel.uncovered
         active: !panel.turns
         sourceComponent: MapFace {
             state: panel.state; route: panel.route; style: panel.style; corner: panel.corner; kept: memory
@@ -46,6 +51,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
+        enabled: panel.uncovered
         active: panel.turns
         sourceComponent: Turns {
             state: panel.state; corner: panel.corner
@@ -58,6 +64,7 @@ Item {
         id: search
         objectName: "searching"
         anchors.fill: parent
+        enabled: !panel.mapsShown
         state: panel.state
         corner: panel.corner
         onAsked: (what, value) => panel.asked(what, value)

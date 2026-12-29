@@ -14,6 +14,7 @@ TestCase {
     component Model: QtObject {
         property bool available: true
         property string mode: "night"
+        property bool typing: true                   // the car stands: a field may be written in
         property var state: ({ phase: "browsing", fix: "none", maps: false, maps_change: 1 })
         property var calls: []
         function call(operation, args, answer) { calls.push([operation, args, answer]); return true }
@@ -142,6 +143,48 @@ TestCase {
         verify(!pane.place.mapsShown)
         model.state = Object.assign({}, model.state, { maps_change: 3 })
         compare(model.calls.filter(c => c[0] === "maps").length, 2)                                // closed: nobody reads it
+    }
+    // A press on the panel is the panel's alone: "Look for maps" lies over "Where to?", which took the tap too, opened the search out of
+    // sight, and its field brought the keyboard.
+    function test_nothing_under_it_is_pressed_data() {
+        const all = []
+        for (const how of ["mouse", "touch"]) for (const w of [894, 640, 439]) all.push({ tag: how + " " + w, how: how, w: w })
+        return all
+    }
+    function test_nothing_under_it_is_pressed(row_) {
+        const model = createTemporaryObject(shells, test), panel = createTemporaryObject(panels, test, { model: model, width: row_.w })
+        model.state = Object.assign({}, model.state, { maps: "/nowhere" })                         // a map is there: the page has it at every width
+        const place = panel.place, field = findChild(panel, "query")
+        waitForRendering(panel)
+        const pill = findChild(panel, "search"), under = pill.mapToItem(panel, pill.width / 2, pill.height / 2)
+        tap(panel, under.x, under.y, row_.how); verify(place.search.opened); place.search.close()   // the pill is there, and takes a tap
+        verify(!field.activeFocus)
+        model.view = "maps"
+        model.calls.find(c => c[0] === "maps")[2](true, { done: true, maps: { maps: [map("town", "offered")], problem: "" } })
+        const list = findChild(panel, "mapsPanel").item, look = findChild(list, "look")
+        waitForRendering(list)
+        const at = look.mapToItem(panel, look.width / 2, look.height / 2)
+        tap(panel, at.x, at.y, row_.how)
+        verify(model.calls.some(c => c[0] === "maps_look"))
+        verify(!place.search.opened); verify(!field.activeFocus)
+        for (let x = 10; x < panel.width; x += 40) for (let y = 70; y < panel.height; y += 40) tap(panel, x, y, row_.how)    // nor anywhere else
+        verify(!place.search.opened); verify(!field.activeFocus); verify(!place.map.kept.threeD && !place.map.kept.headingUp)
+    }
+    function tap(item, x, y, how) {
+        if (how === "mouse") return mouseClick(item, x, y)
+        const touch = touchEvent(item)
+        touch.press(0, item, x, y).commit(); touch.release(0, item, x, y).commit()
+    }
+    // Typed in, then the maps are opened by the shell's menu: the field is left, and is not taken up again when they close.
+    function test_the_field_is_left() {
+        const model = createTemporaryObject(shells, test), panel = createTemporaryObject(panels, test, { model: model })
+        waitForRendering(panel)
+        panel.place.search.open()
+        verify(findChild(panel, "query").activeFocus)
+        model.view = "maps"
+        verify(!findChild(panel, "query").activeFocus)
+        model.view = ""
+        verify(!findChild(panel, "query").activeFocus)
     }
     function test_from_the_full_page() {
         const model = createTemporaryObject(shells, test), panel = createTemporaryObject(panels, test, { model: model })

@@ -80,6 +80,26 @@ TestCase {
         compare(pane.search.query, "")
         pane.state = Qt.binding(() => all.state)
     }
+    // The search lies over the map: a tap on a place found is no tap on the button under it, nor one on the field a tap on "Where to?", which begins anew.
+    function test_nothing_under_it_is_pressed() {
+        const view = find("view"), at = view.mapToItem(pane, 28, 28)
+        mouseClick(pane, at.x, at.y); verify(pane.map.kept.threeD)          // it is there, and takes a tap
+        pane.map.kept.threeD = false
+        pane.width = 640
+        const under = find("view").mapToItem(pane, 28, 28)
+        mouseClick(find("search")); pane.search.type("old")
+        const field = find("query").parent
+        mouseClick(field, 30, 28); compare(pane.search.query, "old")
+        const one = find("results").itemAtIndex(0), top = one.mapToItem(pane, 0, 0).y
+        verify(find("results").count === 1)
+        pane.height = pane.height + top + one.height / 2 - under.y           // the button comes to lie under it
+        waitForRendering(pane)
+        const now = find("view").mapToItem(pane, 28, 28)
+        verify(one.contains(pane.mapToItem(one, now.x, now.y)))
+        mouseClick(pane, now.x, now.y)
+        verify(said.includes("preview")); verify(!pane.map.kept.threeD)
+        pane.width = 910; pane.height = 400
+    }
     function test_nothing_found() {
         mouseClick(find("search"))
         pane.search.type("qqq")
