@@ -9,6 +9,7 @@ from north to south ONE WAY. All others are slow. Northway is closed between 59.
 of its own, large enough to be taken for one, and no road leads there."""
 import json, pathlib, subprocess, sys, tempfile
 import osmium
+from neutral import neutral
 
 here = pathlib.Path(__file__).resolve().parent / "town"
 LAT = [59.9110 + 0.0010 * i for i in range(30)]
@@ -66,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["valhalla_build_tiles", "-c", config, pbf], check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["valhalla_build_extract", "-c", config, "-O"], check=True, stdout=subprocess.DEVNULL)
     (here / "valhalla").mkdir(parents=True, exist_ok=True)
-    (here / "valhalla/valhalla_tiles.tar").write_bytes(tar.read_bytes())
+    (here / "valhalla/valhalla_tiles.tar").write_bytes(neutral(tar))
     settings = json.loads(config.read_text())
     settings["mjolnir"] = {k: v for k, v in settings["mjolnir"].items() if not isinstance(v, str)}    # no paths of this machine
     (here / "valhalla/valhalla.json").write_text(json.dumps(settings, indent=1) + "\n")
