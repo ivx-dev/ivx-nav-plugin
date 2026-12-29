@@ -36,7 +36,7 @@ Tile {
         anchors.verticalCenter: parent.verticalCenter
         width: 48; height: 48; radius: 24
         color: Theme.heat
-        Icon { anchors.centerIn: parent; name: "close"; color: Theme.onAlert; size: 24 }
+        Icon { anchors.centerIn: parent; name: "close"; color: Theme.inkOnAlert; size: 24 }
         TapHandler { onTapped: card.ended() }
     }
 }

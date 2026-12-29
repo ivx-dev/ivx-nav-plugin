@@ -54,6 +54,7 @@ Item {
         anchors.fill: parent
         style: map.style
         route: map.route
+        line: Theme.way
         fix: map.state.fix === "none" || map.state.latitude === undefined ? undefined
              : { latitude: map.state.latitude, longitude: map.state.longitude, heading: map.state.heading }
         anchor: map.anchor
@@ -72,9 +73,9 @@ Item {
         x: canvas.vehicle.x; y: canvas.vehicle.y
         visible: map.state.fix === "valid" || map.state.fix === "expired"
         opacity: map.state.fix === "valid" ? 1 : 0.45
-        Rectangle { anchors.centerIn: parent; width: 40; height: 40; radius: 20; color: "#52A441"; opacity: 0.22 }
+        Rectangle { anchors.centerIn: parent; width: 40; height: 40; radius: 20; color: Theme.way; opacity: 0.22 }
         Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; color: "#ffffff" }
-        Rectangle { anchors.centerIn: parent; width: 20; height: 20; radius: 10; color: "#52A441" }
+        Rectangle { anchors.centerIn: parent; width: 20; height: 20; radius: 10; color: Theme.way }
     }
     DragHandler { target: null; onTranslationChanged: by => canvas.drag(Qt.point(by.x, by.y)) }
     PinchHandler { id: pinch; target: null; grabPermissions: PointerHandler.TakeOverForbidden; onScaleChanged: by => map.pinched(by, pinch.centroid.position) }

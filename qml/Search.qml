@@ -220,7 +220,7 @@ Rectangle {
                         anchors { fill: parent; topMargin: 6; bottomMargin: 6 }
                         radius: 24
                         color: sure ? Theme.heat : Theme.track
-                        Label { anchors.centerIn: parent; text: parent.sure ? "Tap again to delete" : "Delete history"; color: parent.sure ? Theme.onAlert : Theme.tx2; font.pixelSize: 16; font.weight: Font.DemiBold }
+                        Label { anchors.centerIn: parent; text: parent.sure ? "Tap again to delete" : "Delete history"; color: parent.sure ? Theme.inkOnAlert : Theme.tx2; font.pixelSize: 16; font.weight: Font.DemiBold }
                         Timer { id: calm; interval: 4000; onTriggered: parent.sure = false }
                         TapHandler { onTapped: if (parent.sure) { parent.sure = false; search.asked("forget", "") } else { parent.sure = true; calm.restart() } }
                     }
@@ -278,8 +278,8 @@ Rectangle {
                 Row {
                     anchors.centerIn: parent
                     spacing: 10
-                    Icon { name: "navigate"; color: Theme.onAcc; size: 22; anchors.verticalCenter: parent.verticalCenter }
-                    Label { text: "Start"; color: Theme.onAcc; font.pixelSize: 19; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+                    Icon { name: "navigate"; color: Theme.inkOnAcc; size: 22; anchors.verticalCenter: parent.verticalCenter }
+                    Label { text: "Start"; color: Theme.inkOnAcc; font.pixelSize: 19; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
                 }
                 TapHandler { onTapped: { search.started = true; search.asked("start", search.preview.number) } }
             }

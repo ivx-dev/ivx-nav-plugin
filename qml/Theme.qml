@@ -10,10 +10,14 @@ QtObject {
     readonly property color tx: dark ? "#ffffff" : "#1a1a1a"
     readonly property color tx2: dark ? "#aaaaaa" : "#4a4a4a"
     readonly property color acc: dark ? "#7BC96A" : "#3D7B31"
-    readonly property color onAcc: dark ? "#000000" : "#ffffff"
+    // Not "on…": a name that begins so is a signal's handler in QML, and was black by day too.
+    readonly property color inkOnAcc: dark ? "#000000" : "#ffffff"
+    // The route's line and the vehicle: Godwit's green by night; by day the day's accent, as the green on a light map is too pale
+    // for a line (2.9 to 1 over its ground, 4.7 so).
+    readonly property color way: dark ? "#52A441" : "#3D7B31"
     readonly property color accSoft: dark ? Qt.rgba(82 / 255, 164 / 255, 65 / 255, 0.24) : "#DCEDD9"
     readonly property color heat: dark ? "#FF5453" : "#C62828"
-    readonly property color onAlert: dark ? "#000000" : "#ffffff"
+    readonly property color inkOnAlert: dark ? "#000000" : "#ffffff"
     readonly property bool shadows: !dark
     // The car's typeface (IVX-HMI 8.1), which the shell's package brings: every digit in it is as wide as the next. Its bold is not
     // used, 600 is the heaviest. Where it is not installed, Inter, of our own files.

@@ -54,7 +54,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 96; height: 96; radius: 24
             color: parent.there ? Theme.acc : Theme.track
-            Icon { anchors.centerIn: parent; size: 56; name: parent.parent.there ? "flag" : "navigate"; color: parent.parent.there ? Theme.onAcc : Theme.tx2 }
+            Icon { anchors.centerIn: parent; size: 56; name: parent.parent.there ? "flag" : "navigate"; color: parent.parent.there ? Theme.inkOnAcc : Theme.tx2 }
         }
         Label {
             objectName: "say"

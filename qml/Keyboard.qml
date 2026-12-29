@@ -42,7 +42,7 @@ Item {
             visible: k.icon === ""
             anchors.centerIn: parent
             text: k.label
-            color: k.accent ? Theme.onAcc : Theme.tx
+            color: k.accent ? Theme.inkOnAcc : Theme.tx
             font.pixelSize: k.label.length > 1 ? 17 : 24
             font.weight: k.label.length > 1 ? Font.DemiBold : Font.Normal
         }

@@ -1,7 +1,7 @@
 # Navigation (IVX-INF 4.1): the map and turn by turn, everything on the unit. README.md
 name: navigation
 id: 20                     # ivx manifests/addresses.yaml
-version: 0.2.2
+version: 0.2.3
 category: navigation
 description: the map, the way to a destination and guidance to it, offline
 targets: [ivx]

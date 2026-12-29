@@ -10,13 +10,17 @@ QtObject {
                                                model.available || !model.state.fix || model.state.fix === "none" ? {} : { fix: "expired" })
     // The map by day or by night: IVI Core's word (ivx-docs IVX-HMI-DAY); an older one that says none has the night. maps/build.sh makes both.
     readonly property string style: model.state.styles ? model.state.styles + (model.mode === "day" ? "/3d" : "/night") + "/style.json" : ""
+    // Godwit's own colours by day or by night, by the same word (none said: the night). Theme is one for all the faces, and every face
+    // that is alive has IVI Core's one mode, so each face's service says the same; this is the one place that says it in a car.
+    readonly property bool dark: model.mode !== "day"
+    onDarkChanged: Theme.dark = dark
     property var route: []
 
     // The line of a way is read once for each number.
     readonly property int way: model.available ? model.state.way || 0 : -1
     property int read: -1               // -1: none; asked anew after the presenter was away, which counts from the beginning then
     onWayChanged: fetch()
-    Component.onCompleted: { fetch(); fetchPlaces() }
+    Component.onCompleted: { Theme.dark = dark; fetch(); fetchPlaces() }
     function fetch() {
         if (!lined || way === read) return
         if (way < 0) { read = -1; return }

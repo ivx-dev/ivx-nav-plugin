@@ -26,6 +26,15 @@ drive moves it. Aarch64 is not built yet.
 `build.sh` needs Qt 6.12 and MapLibre Native 4.0.0 (commit `399311e`, `MLN_WITH_OPENGL=ON`, `MLN_QT_WITH_LOCATION=OFF`,
 `MLN_QT_WITH_WIDGETS=OFF`); `QT` and `MAPLIBRE` say where they are.
 
+The views can also be built and run with the emulator image's SDK, which has the car's own Qt and MapLibre (`SDK`: where it is
+installed, `SYSROOT`: `$SDK/sysroots/corei7-64-agl-linux`). Its programs run with the sysroot's loader, not the machine's; on Qt's
+offscreen platform there is no OpenGL, so the map is not drawn and `tst_map.qml` fails at its start; all the rest runs:
+
+    (. $SDK/environment-setup-corei7-64-agl-linux && cmake -S . -B build-sdk -G Ninja -DCMAKE_TOOLCHAIN_FILE=$OECORE_NATIVE_SYSROOT/usr/share/cmake/OEToolchainConfig.cmake \
+        -DQt6_DIR=$SDKTARGETSYSROOT/usr/lib/cmake/Qt6 -DCMAKE_PREFIX_PATH=$SDKTARGETSYSROOT/usr && cmake --build build-sdk -j4)
+    L=$SYSROOT/usr/lib; cd build-sdk && QT_QPA_PLATFORM=offscreen QT_PLUGIN_PATH=$L/plugins QML2_IMPORT_PATH=$L/qml \
+        $L/ld-linux-x86-64.so.2 --library-path $L ./tst_views -input ../tests/view
+
 ## Maps
 
 OpenStreetMap, read from files on the unit: no provider, no key, no network (the owner, 25 December 2026). `view/Files`
@@ -54,7 +63,7 @@ element by element (`THIRD_PARTY_LICENSES.md`). What differs:
 | no short messages ("Recentered") and no fade at the start | the shell's |
 | kilometres and the 24-hour clock | the owner, and its settings offer both |
 | our map item in place of MapLibre's | its settings are closed, so the gate cannot be put in; and between two positions the map moves evenly |
-| the map is light or dark by the System UI's day and night (`model.mode`, `qml/Service.qml`), and the same map goes on: its place, zoom, turn and way stay. The controls over it keep the dark look | IVX-HMI-DAY |
+| the map is light or dark by the System UI's day and night (`model.mode`, `qml/Service.qml`), and the same map goes on: its place, zoom, turn and way stay. The controls over it, the way's line and the vehicle go with it, in Godwit's own colours of the day or the night (`qml/Theme.qml`, set by `qml/Service.qml`) | IVX-HMI-DAY |
 | the manoeuvre card's corners are round at the bottom too | there a clip cuts them square |
 | the card on Home | Godwit has none: its manoeuvre card's parts in one line |
 

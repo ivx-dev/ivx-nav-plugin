@@ -66,6 +66,55 @@ TestCase {
             compare(map.style, "")                          // no maps
         }
     }
+    // Godwit's own colours follow IVI Core's mode too, with the map, in the full view and the pane, changed while they are open; none
+    // said (an older one): the night. Theme is one: two faces alive at once have the one mode.
+    function test_own_colours_follow_day_and_night() {
+        const night = { card: "#1a1a1a", tx: "#ffffff", tx2: "#aaaaaa", way: "#52a441" }
+        const day = { card: "#ffffff", tx: "#1a1a1a", tx2: "#4a4a4a", way: "#3d7b31" }
+        const at = "file:///data/maps/current/share/styles"
+        const faces = [made(panes, Object.assign({ styles: at }, guiding)), made(panels, Object.assign({ styles: at }, guiding))]
+        const seen = (face, want, style) => {
+            const map = findChild(face, "canvas"), pill = findChild(face, "search"), road = findChild(findChild(face, "manoeuvre"), "road")
+            verify(map && pill && road)
+            compare(map.style, at + style + "/style.json")
+            compare(String(pill.color), want.card); compare(String(road.color), want.tx2)
+            compare(String(map.line), want.way)
+            const dot = findChild(face, "vehicle").children
+            compare(String(dot[0].color), want.way); compare(String(dot[2].color), want.way)
+        }
+        for (const face of faces) seen(face, night, "/night")
+        for (const face of faces) face.model.mode = "day"
+        verify(!Theme.dark)
+        for (const face of faces) seen(face, day, "/3d")
+        for (const face of faces) face.model.mode = "night"
+        for (const face of faces) seen(face, night, "/night")
+        for (const face of faces) face.model.mode = ""
+        for (const face of faces) seen(face, night, "/night")
+        faces[0].model.mode = faces[1].model.mode = "day"
+        faces[0].destroy()                                  // one face goes: the other is as it was
+        wait(0)
+        seen(faces[1], day, "/3d")
+        faces[1].model.mode = "night"
+        verify(Theme.dark)
+    }
+    // Readable by day and by night: words 4.5 to 1 over what they lie on; the way's green and the alert 3 to 1 over the map's light
+    // ground by day (#f5f5f5 to white: the day style's ground lies within it) and over the dark one by night.
+    function test_readable_by_day_and_night() {
+        const lum = c => [c.r, c.g, c.b].map(x => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))
+                                         .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0)
+        const ratio = (a, b) => { const x = lum(Qt.color(a)), y = lum(Qt.color(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+        const was = Theme.dark
+        for (const dark of [false, true]) {
+            Theme.dark = dark
+            for (const [words, ground] of [["tx", "card"], ["tx", "bg"], ["tx", "track"], ["tx2", "card"], ["tx2", "bg"], ["tx2", "track"],
+                                           ["inkOnAcc", "acc"], ["inkOnAlert", "heat"]])
+                verify(ratio(Theme[words], Theme[ground]) >= 4.5, `${dark ? "night" : "day"}: ${words} ${Theme[words]} over ${ground} ${Theme[ground]}: ${ratio(Theme[words], Theme[ground]).toFixed(2)}`)
+            for (const ground of dark ? ["#000000", "#1a1a1a"] : ["#f5f5f5", "#ffffff"])
+                for (const mark of ["way", "heat", "acc"])
+                    verify(ratio(Theme[mark], ground) >= 3, `${dark ? "night" : "day"}: ${mark} over ${ground}: ${ratio(Theme[mark], ground).toFixed(2)}`)
+        }
+        Theme.dark = was
+    }
     function test_nothing_known_yet() {
         for (const what of [panes, panels, cards]) {
             const face = made(what)

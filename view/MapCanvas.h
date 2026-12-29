@@ -1,5 +1,6 @@
 // The map in a Qt Quick scene: MapLibre Native draws into a texture. It draws what it is told and decides nothing.
 #pragma once
+#include <QColor>
 #include <QElapsedTimer>
 #include <QMapLibre/Map>
 #include <QQuickItem>
@@ -15,6 +16,7 @@ class MapCanvas : public QQuickItem {
     Q_PROPERTY(QVariant fix MEMBER m_fix WRITE setFix NOTIFY fixChanged)
     // [[latitude, longitude], ...]: the way to draw, empty for none.
     Q_PROPERTY(QVariantList route MEMBER m_route WRITE setRoute NOTIFY routeChanged)
+    Q_PROPERTY(QColor line MEMBER m_line WRITE setLine NOTIFY lineChanged)            // the route's, by day or by night (Theme.way)
     Q_PROPERTY(bool follow MEMBER m_follow WRITE setFollow NOTIFY followChanged)
     Q_PROPERTY(double zoom MEMBER m_zoom WRITE setZoom NOTIFY zoomChanged)
     Q_PROPERTY(double pitch MEMBER m_pitch WRITE setPitch NOTIFY pitchChanged)
@@ -35,6 +37,7 @@ public:
     void setStyle(const QString& style);
     void setFix(const QVariant& fix);
     void setRoute(const QVariantList& route);
+    void setLine(const QColor& line);
     void setFollow(bool on);
     void setZoom(double zoom);
     void setPitch(double pitch);
@@ -57,6 +60,7 @@ signals:
     void styleChanged();
     void fixChanged();
     void routeChanged();
+    void lineChanged();
     void followChanged();
     void zoomChanged();
     void pitchChanged();
@@ -87,6 +91,7 @@ private:
     QString m_style;
     QVariant m_fix;
     QVariantList m_route;
+    QColor m_line{"#52A441"};
     QPointF m_anchor{0.5, 0.5};
     double m_zoom = 15, m_pitch = 0, m_turned = 0;
     double m_home = 0, m_homeLatitude = 0, m_homeLongitude = 0;

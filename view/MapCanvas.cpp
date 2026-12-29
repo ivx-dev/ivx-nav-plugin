@@ -210,6 +210,16 @@ QPointF MapCanvas::vehicle() const {
 }
 double MapCanvas::bearing() const { return m_map ? m_map->bearing() : 0; }
 
+void MapCanvas::setLine(const QColor& line) {
+    if (line == m_line) return;
+    m_line = line;
+    if (m_map && m_styled && m_map->layerExists("ivx-route")) {
+        m_map->setPaintProperty("ivx-route", "line-color", m_line);
+        update();
+    }
+    emit lineChanged();
+}
+
 void MapCanvas::setRoute(const QVariantList& route) {
     if (route == m_route) return;
     m_route = route;
@@ -234,7 +244,7 @@ void MapCanvas::drawRoute() {
         m_map->addLayer("ivx-route", {{"type", "line"}, {"source", "ivx-route"}});
         m_map->setLayoutProperty("ivx-route", "line-join", "round");
         m_map->setLayoutProperty("ivx-route", "line-cap", "round");
-        m_map->setPaintProperty("ivx-route", "line-color", QColor("#52A441"));
+        m_map->setPaintProperty("ivx-route", "line-color", m_line);
         m_map->setPaintProperty("ivx-route", "line-width", 7);
         m_map->setPaintProperty("ivx-route", "line-opacity", 0.9);
     }
