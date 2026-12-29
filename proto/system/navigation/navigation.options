@@ -37,3 +37,26 @@ system_navigation.NavMapChoose.region   max_size:32
 system_navigation.NavForget.place   max_size:32
 system_navigation.NavSearch.query   max_size:48
 system_navigation.NavPreviewAsk.place   max_size:32
+system_navigation.NavChoice.name   max_size:64
+system_navigation.NavChoice.where   max_size:64
+system_navigation.NavChoice.away   max_size:24
+system_navigation.NavTrip.say   max_size:256
+system_navigation.NavTrip.choices   max_count:3
+system_navigation.NavTrip.destination   max_size:64
+system_navigation.NavTrip.where   max_size:64
+system_navigation.NavTrip.left   max_size:24
+system_navigation.NavTrip.time_left   max_size:32
+system_navigation.NavTrip.arrives   max_size:8
+system_navigation.NavTrip.next_turn   max_size:128
+system_navigation.NavTrip.saved   max_size:32 max_count:12
+system_navigation.NavTrip.last   max_size:64
+system_navigation.NavGoTo.place   max_size:96
+system_navigation.NavGoTo.street   max_size:96
+system_navigation.NavGoTo.number   max_size:16
+system_navigation.NavGoTo.town   max_size:64
+system_navigation.NavSave.name   max_size:32
+system_navigation.NavSave.place   max_size:96
+system_navigation.NavSave.street   max_size:96
+system_navigation.NavSave.number   max_size:16
+system_navigation.NavSave.town   max_size:64
+system_navigation.NavUnsave.name   max_size:32

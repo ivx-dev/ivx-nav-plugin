@@ -71,6 +71,13 @@ using NavStart = system_navigation_NavStart;
 using NavReroute = system_navigation_NavReroute;
 using NavStop = system_navigation_NavStop;
 using NavRemote = system_navigation_NavRemote;
+using NavTripNow = system_navigation_NavTripNow;
+using NavTrip = system_navigation_NavTrip;
+using NavGoTo = system_navigation_NavGoTo;
+using NavTripAnswer = system_navigation_NavTripAnswer;
+using NavEnd = system_navigation_NavEnd;
+using NavSave = system_navigation_NavSave;
+using NavUnsave = system_navigation_NavUnsave;
 
 
 
@@ -264,6 +271,21 @@ public:
                                             NavigationPluginState& s);
 
     NavigationAnswer handle_call(const NavRemote& req,
+                                            NavigationPluginState& s);
+
+    NavTrip handle_call(const NavTripNow& req,
+                                            NavigationPluginState& s);
+
+    NavTripAnswer handle_call(const NavGoTo& req,
+                                            NavigationPluginState& s);
+
+    NavTripAnswer handle_call(const NavEnd& req,
+                                            NavigationPluginState& s);
+
+    NavTripAnswer handle_call(const NavSave& req,
+                                            NavigationPluginState& s);
+
+    NavTripAnswer handle_call(const NavUnsave& req,
                                             NavigationPluginState& s);
 
 

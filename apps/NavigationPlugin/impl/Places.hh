@@ -35,4 +35,31 @@ private:
     bool m_written = true;
 };
 
+// The places that a person gave a name to by voice ("home"), and the two that it guided to last. In a file of its own beside the other: a plugin from
+// before 0.4.0 reads that one as it always did.
+class NamedPlaces {
+public:
+    static constexpr size_t Most = 12;
+    struct Named { std::string name; system_navigation_NavPlace place; };
+
+    explicit NamedPlaces(std::string file);
+    // One name however it is said: "my home", "acasă" and "zuhause" are "home", and "last" is what it guided to last.
+    static std::string called(const std::string& said);
+    const std::vector<Named>& all() const { return m_all; }
+    const Named* find(const std::string& called) const;
+    const system_navigation_NavPlace* last(const system_navigation_NavPlace* besides) const;     // but not that one
+    bool save(const std::string& called, const system_navigation_NavPlace& place);               // false: there are enough
+    bool drop(const std::string& called);                            // false: there is none
+    void forget(const std::string& id);                              // everything of the place with this id
+    void forgetLast();
+    void went(const system_navigation_NavPlace& to);
+    bool written() const { return m_written; }
+
+private:
+    void write();
+    std::string m_file;
+    std::vector<Named> m_all, m_last;                                // the last first
+    bool m_written = true;
+};
+
 }  // namespace system_navigation

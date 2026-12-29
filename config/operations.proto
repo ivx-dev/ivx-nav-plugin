@@ -4,6 +4,14 @@ package system_navigation;
 
 import "system/navigation/navigation.proto";
 
+service NavigationSpeech {
+    rpc Trip(NavTripNow) returns (NavTrip) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Go(NavGoTo) returns (NavTripAnswer);
+    rpc End(NavEnd) returns (NavTripAnswer);
+    rpc Save(NavSave) returns (NavTripAnswer);
+    rpc Unsave(NavUnsave) returns (NavTripAnswer);
+}
+
 service NavigationControl {
     rpc Now(NavigationNow) returns (NavigationState) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc PromptNext(NavPromptNext) returns (NavPromptAnswer) { option idempotency_level = NO_SIDE_EFFECTS; }

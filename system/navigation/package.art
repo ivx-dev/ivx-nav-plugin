@@ -196,6 +196,80 @@ message NavPromptAnswer { PluginReason reason  NavPrompt prompt }   // PLUGIN_NO
 message NavRemote { bool on  uint32 lasts_ms }                     // a remote display (a phone, a cluster) and how long its cue holds
 message NavigationAnswer { PluginReason reason  NavigationState state }
 
+// --- for Nina: what a person says to her is their word for the search and for the start. One call finds the place, chooses, plans and starts; or it
+// says what to ask. Her answers have names, distances and times and never where the car is.
+enum NavAble {                              // whether she can be asked to go somewhere now
+    NAV_ABLE_UNKNOWN = 0
+    NAV_READY = 1
+    NAV_NO_MAP = 2                          // none on this car
+    NAV_NO_POSITION = 3                     // it is not known where the car is
+}
+enum NavGo {                                // what became of the last place she was asked to go to
+    NAV_GO_NONE = 0
+    NAV_GO_LOOKING = 1                      // looked for, or its way is worked out
+    NAV_GO_STARTED = 2
+    NAV_GO_WHICH = 3                        // several, or no town said: `say` asks, `choices` are those to choose from
+    NAV_GO_NOT_FOUND = 4
+    NAV_GO_NOT_SAVED = 5                    // "home", and nobody saved it
+    NAV_GO_NO_WAY = 6                       // no road leads there from here
+    NAV_GO_NO_STOPS = 7                     // a stop on the way is not there yet
+    NAV_GO_OVERTAKEN = 8                    // a finger on the screen came between
+    NAV_GO_NOTHING = 9                      // nothing was said that can be looked for
+}
+enum NavNear { NAV_NEAR_NOT_SAID = 0  NAV_NEAR_ME = 1  NAV_NEAR_DESTINATION = 2 }
+message NavChoice {
+    uint32 choice                           // to choose it by
+    string name [max_size:64]
+    string where [max_size:64]
+    string away [max_size:24]
+}
+message NavTrip {
+    PluginStamp stamp
+    NavPhase phase
+    NavAble able
+    NavGo go
+    string say [max_size:256]               // of the last wish, for some seconds: what is to be said, or asked
+    repeated NavChoice choices [max_count:3]
+    string destination [max_size:64]        // of what is guided; the rest too, and empty where it is not known
+    string where [max_size:64]
+    string left [max_size:24]               // "12 kilometres"
+    string time_left [max_size:32]
+    string arrives [max_size:8]             // by the car's clock, 24 hours
+    string next_turn [max_size:128]
+    repeated string saved [max_size:32 max_count:12]        // the names of the places that were saved under one
+    string last [max_size:64]               // where it guided to last
+}
+message NavTripNow { }
+message NavGoTo {
+    string place [max_size:96]              // a town, a sight, a shop, a kind of place, or a saved one's name
+    string street [max_size:96]
+    string number [max_size:16]
+    string town [max_size:64]
+    NavNear near
+    uint32 choice                           // of `choices`; 0: none
+    bool stop_on_way                        // and then on to where it is guiding to
+}
+message NavEnd { }
+message NavSave {                           // no address and not here: where it is guiding to, or where it arrived
+    string name [max_size:32]
+    bool here                               // where the car is now
+    string place [max_size:96]
+    string street [max_size:96]
+    string number [max_size:16]
+    string town [max_size:64]
+    uint32 choice
+}
+message NavUnsave { string name [max_size:32] }
+message NavTripAnswer { PluginReason reason  NavTrip state }
+
+interface clientServer NavigationSpeech {
+    operation Trip(in request: NavTripNow) returns NavTrip                      // reads
+    operation Go(in request: NavGoTo) returns NavTripAnswer                     // it waits for the search and the way, 1.5 s at most; later the state has the end
+    operation End(in request: NavEnd) returns NavTripAnswer
+    operation Save(in request: NavSave) returns NavTripAnswer
+    operation Unsave(in request: NavUnsave) returns NavTripAnswer
+}
+
 interface senderReceiver NavigationEvents  { data NavigationState navigation_state }
 interface clientServer   NavigationControl {
     operation Now(in request: NavigationNow) returns NavigationState            // reads
@@ -228,6 +302,7 @@ node atomic NavigationPlugin {
     reporting = true
     ports {
         server control provides NavigationControl
+        server speech  provides NavigationSpeech
         sender events  provides NavigationEvents
     }
     params {

@@ -8,11 +8,16 @@
 #include "ParamsConfig.hh"
 #include "TimerService.hh"
 #include "lib/ivx_plugin_codecs.hh"
+#include "model.h"
+
+#include <pb_encode.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
+#include <ctime>
 #include <fstream>
 #include <string_view>
 
@@ -303,12 +308,93 @@ NavigationState whole(const NavigationPluginState& s) {
     return m;
 }
 
+// ---- For Nina: what was said is the word for the search and for the start. IVX's plugin specification, 8.11.
+
+constexpr auto SaidFor = std::chrono::seconds(20);     // "To Turda, 30 kilometres, …" is not true for long,
+constexpr auto AsksFor = std::chrono::seconds(90);     // but a question waits for its answer
+constexpr auto Patience = milliseconds(1500);          // for the search and the way together; a longer way is told when it is there
+
+bool told(const NavigationPluginState& s) { return s.wish.is && (s.wish.searching || s.wish.planning || Clock::now() < s.wish.until); }
+
+void wish(NavigationPluginState& s, NavGo is, std::string say, std::vector<Target> choices = {}) {
+    s.wish.is = is;
+    s.wish.say = std::move(say);
+    s.wish.choices = std::move(choices);
+    s.wish.searching = s.wish.planning = false;
+    s.wish.until = Clock::now() + (is == NAV_GO_STARTED || is == NAV_GO_OVERTAKEN ? SaidFor : AsksFor);
+}
+// A finger on the screen: whatever she was still at is not wanted any more, and what she asked is answered.
+void byHand(NavigationPluginState& s) {
+    if (s.wish.searching || s.wish.planning) {
+        if (s.wish.searching && s.finder) s.finder->forget();
+        wish(s, NAV_GO_OVERTAKEN, "Somebody chose something else on the screen meanwhile.");
+    } else s.wish = {};
+}
+
+bool noMap(const NavigationPluginState& s) { return !s.finder || s.version.empty(); }
+
+std::string byClock(uint32_t seconds) {
+    const std::time_t then = std::time(nullptr) + seconds;
+    std::tm at{};
+    char out[8];
+    localtime_r(&then, &at);
+    std::strftime(out, sizeof out, "%H:%M", &at);
+    return out;
+}
+std::string named(const system_navigation_NavPlace& p) { return p.where[0] && std::strcmp(p.where, p.name) ? std::string(p.name) + ", " + p.where : p.name; }
+
+NavTrip trip(const NavigationPluginState& s) {
+    NavTrip m{};
+    m.has_stamp = true;
+    put(m.stamp.start, s.start);
+    m.stamp.revision = s.revision;
+    m.stamp.active = s.guiding;
+    m.phase = phase(s);
+    m.able = noMap(s) ? NAV_NO_MAP : valid(s) ? NAV_READY : NAV_NO_POSITION;
+    if (told(s)) {
+        m.go = s.wish.is;
+        put(m.say, s.wish.say);
+        for (const auto& c : s.wish.choices) {
+            if (m.choices_count == std::size(m.choices)) break;
+            auto& one = m.choices[m.choices_count++];
+            one.choice = m.choices_count;
+            put(one.name, c.place.name);
+            put(one.where, c.place.where);
+            if (c.away >= 0) put(one.away, distance(c.away));
+        }
+    }
+    if (s.guiding || s.arrived) put(m.destination, s.route.to.name), put(m.where, s.route.to.where);
+    if (s.guiding) {
+        const uint32_t seconds = remaining(s.route, s.travelled), left = s.route.metres - s.travelled;
+        put(m.left, distance(left));
+        put(m.time_left, duration(seconds));
+        put(m.arrives, byClock(seconds));
+        if (const auto* n = next(s); n && valid(s))
+            put(m.next_turn, std::string(said(n->turn)) + " in " + distance(n->at_m - s.travelled) + (n->road[0] ? std::string(n->turn == NAV_ARRIVE ? ", at " : ", onto ") + n->road : ""));
+    }
+    for (const auto& n : s.named->all())
+        if (m.saved_count < std::size(m.saved)) put(m.saved[m.saved_count++], n.name);
+    if (const auto* last = s.named->last(s.guiding || s.arrived ? &s.route.to : nullptr)) put(m.last, named(*last));
+    return m;
+}
+// What she is told of without asking: all of it but the next turn and the metres, which she reads when somebody wants to know.
+std::string knows(NavTrip m) {
+    m.stamp = {}, m.has_stamp = false;
+    m.next_turn[0] = m.left[0] = '\0';
+    std::string out(system_navigation_NavTrip_size, '\0');
+    pb_ostream_t to = pb_ostream_from_buffer(reinterpret_cast<pb_byte_t*>(out.data()), out.size());
+    pb_encode(&to, system_navigation_NavTrip_fields, &m);
+    out.resize(to.bytes_written);
+    return out;
+}
+
 void arm(NavigationPlugin& node, NavigationPluginState& s) {  // at the next moment that changes what is true
     auto when = Clock::time_point::max();
     if (valid(s)) when = std::min(when, s.fixUntil);
     if (remote(s)) when = std::min(when, s.remoteUntil);
     if (parked(s)) when = std::min(when, s.parkedUntil);
     for (const auto& w : s.prompts) when = std::min(when, w.until);
+    if (told(s)) when = std::min(when, s.wish.until);
     if (when >= s.checkAt) return;  // one comes before that, and looks again
     s.checkAt = when;
     const auto ms = std::chrono::duration_cast<milliseconds>(when - Clock::now()).count();
@@ -323,6 +409,7 @@ void tell(NavigationPlugin& node, NavigationPluginState& s) {
     if (const auto is = phase(s); is != s.phase) s.phase = is, node.log().info(word(is));   // its name alone: never where to, or where it is
     ++s.revision;
     node.broadcast_events_navigation_state(whole(s));
+    if (const auto is = knows(trip(s)); is != s.ninaKnows && s.nina) s.ninaKnows = is, s.nina->changed(s.revision);
     arm(node, s);
 }
 
@@ -407,8 +494,130 @@ void encode(std::string& to, double from, double at) {
 // After each change of the kept places.
 void placed(NavigationPlugin& node, NavigationPluginState& s) {
     ++s.placesRevision;
-    if (!s.places->written()) node.log().warn("the kept places cannot be written: they are gone with this process");
+    if (!s.places->written() || !s.named->written()) node.log().warn("the kept places cannot be written: they are gone with this process");
 }
+
+void setOut(NavigationPlugin& node, NavigationPluginState& s) {
+    s.route = s.preview;
+    s.preview = {};
+    s.guiding = true;
+    s.arrived = false;
+    s.resume.reset();
+    s.beside.reset();
+    s.plannedFrom = s.at;
+    if (s.again) {  // a new way to where it was guided to until now is not wanted any more
+        s.planning = false;
+        ++s.ticket;
+        if (s.planner) s.planner->forget();
+    }
+    ++s.routeRevision;
+    s.travelled = s.furthest = 0;
+    s.prompts.clear();
+    if (!s.goesOn->keep("") || !s.goesOn->keep(written(s.route.to))) node.log().warn("guidance would not go on after a crash: its file cannot be written");
+    s.places->went(s.route.to);
+    s.named->went(s.route.to);
+    placed(node, s);
+    advance(s);
+}
+
+void giveUp(NavigationPluginState& s) {
+    s.guiding = s.arrived = s.planning = false;
+    s.resume.reset();
+    s.goesOn->keep("");
+    s.problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
+    ++s.ticket;
+    if (s.planner) s.planner->forget();
+    s.preview = s.route = {};
+    s.prompts.clear();
+}
+
+// ---- Nina's part goes on: found, then planned, then started.
+
+void goTo(NavigationPluginState& s, Target to) {
+    if (to.settlement && to.place.where[0]) put(to.place.where, "near " + std::string(to.place.where));      // "Poiana, near Timișoara"
+    s.wish.first = houseNote(to, s.wish.number);
+    if (s.guiding && std::string_view(s.route.to.name) != to.place.name) s.wish.first += (s.wish.first.empty() ? "" : " ") + ("Instead of " + named(s.route.to) + ":");
+    s.wish.is = NAV_GO_LOOKING;
+    s.wish.say.clear(), s.wish.choices.clear();
+    s.wish.searching = false, s.wish.planning = true;
+    s.preview = {};
+    plan(s, to.place, false);
+}
+
+void saveAs(NavigationPlugin& node, NavigationPluginState& s, const std::string& name, const system_navigation_NavPlace& place, const std::string& note = {}) {
+    if (!s.places->save(place, true) || !s.named->save(name, place)) return wish(s, NAV_GO_NOTHING, "There are as many saved places as there can be. One of them has to be forgotten first.");
+    placed(node, s);
+    wish(s, NAV_GO_NONE, "");
+    s.wish.first = (note.empty() ? "" : note + " ") + "Saved as " + name + ": " + named(place) + ".";
+}
+
+// What the finder or the planner has of it. False: nothing new.
+bool wished(NavigationPlugin& node, NavigationPluginState& s) {
+    bool news = false;
+    if (s.wish.searching && s.finder) {
+        auto done = s.finder->take();
+        if (!done || done->first != s.wishes) return false;
+        news = true;
+        const Where& w = done->second;
+        s.wish.searching = false;
+        s.wish.number = w.number;
+        if (w.is == Where::Is::Clear) {
+            if (s.wish.save.empty()) goTo(s, w.found[0]);
+            else saveAs(node, s, s.wish.save, w.found[0].place, houseNote(w.found[0], w.number));
+        } else if (w.is == Where::Is::Nothing) wish(s, NAV_GO_NOTHING, "No place was said. Where to?");
+        else wish(s, w.is == Where::Is::NoTown || w.is == Where::Is::NotThere ? NAV_GO_NOT_FOUND : NAV_GO_WHICH, question(w), w.found);
+    }
+    if (s.wish.planning && !s.planning) {
+        news = true;
+        if (s.problem || !s.preview.number || waits(s)) {
+            const std::string to = named(s.asked);
+            const bool none = std::exchange(s.problem, system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM) == system_navigation_NavProblem_NavProblem_NAV_NO_ROUTING;      // she says it; the screen stays as it is
+            wish(s, NAV_GO_NO_WAY, (none ? "This car's map has names and no roads, so it can't guide to " : "I find no road from here to ") + to + (s.guiding ? ". The way to " + named(s.route.to) + " goes on." : "."));
+        } else {
+            const std::string say = (s.wish.first.empty() ? "" : s.wish.first + " ") + "To " + named(s.preview.to) + ": " + distance(s.preview.metres) + ", about " +
+                                    duration(s.preview.seconds) + ", there at " + byClock(s.preview.seconds) + ".";
+            setOut(node, s);
+            wish(s, NAV_GO_STARTED, say);
+        }
+    }
+    return news;
+}
+
+// As long as a person waits for a word; what takes longer comes as what became of it.
+void hurry(NavigationPlugin& node, NavigationPluginState& s) {
+    const auto end = Clock::now() + Patience;
+    const auto left = [&] { return std::max(milliseconds(0), std::chrono::duration_cast<milliseconds>(end - Clock::now())); };
+    if (s.wish.searching && s.finder->await(left())) wished(node, s);
+    if (s.wish.planning && s.planning && s.planner && s.planner->await(left()))
+        if (auto done = s.planner->take(); done && done->first == s.ticket) planned(s, std::move(done->second));
+    wished(node, s);
+}
+
+NavTripAnswer tripAnswer(PluginReason reason, NavigationPlugin& node, NavigationPluginState& s) {
+    tell(node, s);
+    NavTripAnswer m{};
+    m.reason = reason;
+    m.has_state = true;
+    m.state = trip(s);
+    return m;
+}
+
+template <size_t N, size_t M, size_t K, size_t L> Whither whither(const NavigationPluginState& s, const char (&place)[N], const char (&street)[M], const char (&number)[K], const char (&town)[L]) {
+    Whither w;
+    w.place = place, w.street = street, w.number = number, w.town = town;
+    if (valid(s)) w.here = s.at;
+    if (s.guiding) w.destination = Point{s.route.to.latitude, s.route.to.longitude};
+    return w;
+}
+void search(NavigationPluginState& s, Whither w, std::string save) {
+    s.wish = {};
+    s.wish.is = NAV_GO_LOOKING;
+    s.wish.save = std::move(save);
+    s.wish.searching = true;
+    s.finder->ask(++s.wishes, std::move(w));
+}
+constexpr const char* NoMap = "There is no map on this car yet. One can be loaded in Settings, under Plugins, Navigation, Maps.";
+constexpr const char* NoPosition = "It isn't known where the car is right now, so no way can be worked out. It can as soon as the car has its position again.";
 
 // ---- The maps by region.
 
@@ -427,6 +636,10 @@ void openMap(NavigationPlugin& node, NavigationPluginState& s, const std::string
     s.searcher = std::make_unique<Worker<Wanted, Found>>(
         [search = std::shared_ptr(bundleSearch(path))](const auto& wanted, const auto& given_up) { return search->find(wanted, given_up); },
         [&node] { rt::post_info(node, "searched"); });
+    s.finder = std::make_unique<Worker<Whither, Where>>(
+        [finder = std::shared_ptr(bundleFinder(path))](const auto& wish, const auto& given_up) { return finder->where(wish, given_up); },
+        [&node] { rt::post_info(node, "wished"); });
+    if (s.wish.searching) wish(s, NAV_GO_OVERTAKEN, "The map was changed meanwhile. Ask again.");
     if (s.planning) s.planner->ask(s.ticket, {s.at, s.speed >= Driving ? s.heading : -1, s.asked});  // what was asked of the one before
     if (s.query && !s.found) s.searcher->ask(s.query, {s.searched, valid(s) ? std::optional(s.at) : std::nullopt});
 }
@@ -551,6 +764,7 @@ bool range(double v, double most) { return std::isfinite(v) && v >= -most && v <
 void NavigationPlugin::init(NavigationPluginState& s) {
     s.start = ivx::plugin::newStart();
     s.places = std::make_unique<KeptPlaces>(ivx::plugin::folder(ivx::plugin::Folder::State, "navigation") + "/places");
+    s.named = std::make_unique<NamedPlaces>(ivx::plugin::folder(ivx::plugin::Folder::State, "navigation") + "/names");
     s.goesOn = std::make_unique<ivx::plugin::Kept>("navigation", 120);    // started anew during a drive, and not turned on again later
     if (system_navigation_NavPlace to{}; read(s.goesOn->before(), to)) s.resume = to;
     pg_watch<NavigationState>([this] { rt::post_info(*this, "listeners"); });
@@ -578,7 +792,9 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             signals(), [this](const std::string& words) { log().info(words.c_str()); });  // of the connection, never a value
         rt::post_info(*this, "car");
     }
-    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, ivx::plugin::Identity{tipc_instance(), "navigation", s.start, "0.3.2", ""});
+    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.0", ivx::plugin::Model};
+    s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
+    s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
 }
 
 void NavigationPlugin::handle_info(const char* info, NavigationPluginState& s) {
@@ -592,8 +808,10 @@ void NavigationPlugin::handle_info(const char* info, NavigationPluginState& s) {
         auto done = s.planner->take();
         if (!done || done->first != s.ticket || !s.planning) return;
         planned(s, std::move(done->second));
+        wished(*this, s);
         tell(*this, s);
     }
+    if (what == "wished" && wished(*this, s)) tell(*this, s);
     if (what == "searched") {
         auto done = s.searcher->take();
         if (!done || done->first != s.query || s.found) return;
@@ -699,6 +917,7 @@ NavigationAnswer NavigationPlugin::handle_call(const NavPreviewAsk& m, Navigatio
     const auto* kept = s.places->find(m.place);
     if (!kept && (!s.found || p == s.results.end())) return answer(PLUGIN_NO_SUCH, *this, s);  // of the current search, or kept
     const system_navigation_NavPlace to = kept ? kept->place : *p;
+    byHand(s);
     s.preview = {};
     s.arrived = false;
     if (!valid(s)) {  // no origin: the place itself, which can be kept; a way that was asked for before is not wanted any more
@@ -719,24 +938,8 @@ NavigationAnswer NavigationPlugin::handle_call(const NavPreviewAsk& m, Navigatio
 NavigationAnswer NavigationPlugin::handle_call(const NavStart& m, NavigationPluginState& s) {
     if (!m.preview || m.preview != s.preview.number) return answer(PLUGIN_NO_SUCH, *this, s);
     if (waits(s)) return answer(PLUGIN_REFUSED, *this, s);
-    s.route = s.preview;
-    s.preview = {};
-    s.guiding = true;
-    s.arrived = false;
-    s.resume.reset();
-    s.beside.reset();
-    s.plannedFrom = s.at;
-    if (s.again) {  // a new way to where it was guided to until now is not wanted any more
-        s.planning = false;
-        ++s.ticket;
-        if (s.planner) s.planner->forget();
-    }
-    ++s.routeRevision;
-    s.travelled = s.furthest = 0;
-    if (!s.goesOn->keep("") || !s.goesOn->keep(written(s.route.to))) log().warn("guidance would not go on after a crash: its file cannot be written");
-    s.places->went(s.route.to);
-    placed(*this, s);
-    advance(s);
+    byHand(s);
+    setOut(*this, s);
     return answer(PLUGIN_OK, *this, s);
 }
 
@@ -805,6 +1008,7 @@ NavigationAnswer NavigationPlugin::handle_call(const NavKeep& m, NavigationPlugi
 NavigationAnswer NavigationPlugin::handle_call(const NavForget& m, NavigationPluginState& s) {
     if (m.history == (m.place[0] != 0)) return answer(PLUGIN_INVALID, *this, s);
     if (!(m.history ? s.places->forgetHistory() : s.places->forget(m.place))) return answer(PLUGIN_NO_SUCH, *this, s);
+    m.history ? s.named->forgetLast() : s.named->forget(m.place);    // what is forgotten is forgotten to her too
     placed(*this, s);
     return answer(PLUGIN_OK, *this, s);
 }
@@ -817,18 +1021,13 @@ NavigationAnswer NavigationPlugin::handle_call(const NavReroute&, NavigationPlug
 }
 
 NavigationAnswer NavigationPlugin::handle_call(const NavStop&, NavigationPluginState& s) {
-    s.guiding = s.arrived = s.planning = false;
-    s.resume.reset();
-    s.goesOn->keep("");
-    s.problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
-    ++s.ticket;
-    if (s.planner) s.planner->forget();
-    s.preview = s.route = {};
-    s.prompts.clear();
+    byHand(s);
+    giveUp(s);
     return answer(PLUGIN_OK, *this, s);
 }
 
 NavigationAnswer NavigationPlugin::handle_call(const NavDrop&, NavigationPluginState& s) {
+    byHand(s);
     if (s.planning && !s.again) {
         s.planning = false;
         ++s.ticket;
@@ -844,6 +1043,123 @@ NavigationAnswer NavigationPlugin::handle_call(const NavRemote& m, NavigationPlu
     s.remote = m.on;
     s.remoteUntil = Clock::now() + milliseconds(m.lasts_ms);
     return answer(PLUGIN_OK, *this, s);
+}
+
+// ---- NavigationSpeech.
+
+NavTrip NavigationPlugin::handle_call(const NavTripNow&, NavigationPluginState& s) { return trip(s); }
+
+NavTripAnswer NavigationPlugin::handle_call(const NavGoTo& m, NavigationPluginState& s) {
+    const auto old = std::exchange(s.wish, {});
+    if (old.searching && s.finder) s.finder->forget();
+    if (old.planning && s.planning && !s.again) {                    // the newer word counts
+        s.planning = false;
+        ++s.ticket;
+        if (s.planner) s.planner->forget();
+    }
+    const auto no = [&](NavGo is, const std::string& say) {
+        wish(s, is, say);
+        return tripAnswer(PLUGIN_REFUSED, *this, s);
+    };
+    if (noMap(s)) return no(NAV_GO_NO_WAY, NoMap);
+    if (!valid(s)) return no(NAV_GO_NO_WAY, NoPosition);
+    if (m.stop_on_way && s.guiding)
+        return no(NAV_GO_NO_STOPS, "A stop on the way isn't possible yet. The way to " + named(s.route.to) + " goes on; it can go there instead, if that is wanted.");
+    if (m.choice) {
+        if (m.choice > old.choices.size()) return no(NAV_GO_NOTHING, "That choice isn't there any more. Where to?");
+        s.wish.number = old.number;
+        goTo(s, old.choices[m.choice - 1]);
+    } else {
+        const std::string called = NamedPlaces::called(m.place);
+        const bool alone = !m.street[0] && !m.town[0] && !m.number[0];
+        const auto* last = s.named->last(s.guiding || s.arrived ? &s.route.to : nullptr);
+        if (const auto* one = alone ? s.named->find(called) : nullptr) goTo(s, Target{one->place, -1, false, one->name});
+        else if (alone && called == "last" && last) goTo(s, Target{*last, -1, false, last->name});
+        else if (alone && called == "last") return no(NAV_GO_NOT_SAVED, "There is no last place: it has guided nowhere yet, or that was forgotten.");
+        else if (alone && (called == "home" || called == "work"))
+            return no(NAV_GO_NOT_SAVED, "No place is saved as " + called + " yet. Tell me the address and I save it.");
+        else {
+            auto to = whither(s, m.place, m.street, m.number, m.town);
+            to.near_destination = m.near == NAV_NEAR_DESTINATION;
+            search(s, std::move(to), "");
+        }
+    }
+    hurry(*this, s);
+    return tripAnswer(s.wish.is == NAV_GO_STARTED || s.wish.is == NAV_GO_LOOKING ? PLUGIN_OK : PLUGIN_REFUSED, *this, s);     // a question is no deed that is done
+}
+
+NavTripAnswer NavigationPlugin::handle_call(const NavEnd&, NavigationPluginState& s) {
+    const bool looking = s.wish.searching || s.wish.planning;
+    const std::string to = s.guiding ? named(s.route.to) : "";
+    byHand(s);
+    s.wish = {};
+    if (!s.guiding && !s.arrived && !looking && !s.planning && !s.resume) {
+        wish(s, NAV_GO_NOTHING, "It isn't guiding anywhere.");
+        return tripAnswer(PLUGIN_NO_SUCH, *this, s);
+    }
+    giveUp(s);
+    auto done = tripAnswer(PLUGIN_OK, *this, s);
+    put(done.state.say, to.empty() ? "It has stopped." : "Guidance to " + to + " has stopped.");
+    return done;
+}
+
+// `say` has what was saved, or why nothing was.
+NavTripAnswer NavigationPlugin::handle_call(const NavSave& m, NavigationPluginState& s) {
+    const auto old = s.wish;
+    if (old.searching || old.planning) byHand(s);
+    s.wish = {};
+    const std::string name = NamedPlaces::called(m.name);
+    const auto no = [&](NavGo is, const std::string& say, PluginReason reason = PLUGIN_REFUSED) {
+        wish(s, is, say);
+        return tripAnswer(reason, *this, s);
+    };
+    if (name.empty() || name == "last") return no(NAV_GO_NOTHING, "Under which name shall it be saved?", PLUGIN_INVALID);
+    if (m.choice) {
+        if (m.choice > old.choices.size()) return no(NAV_GO_NOTHING, "That choice isn't there any more. Which place shall be saved?", PLUGIN_NO_SUCH);
+        const auto& one = old.choices[m.choice - 1];
+        saveAs(*this, s, name, one.place, houseNote(one, old.number));
+    } else if (m.place[0] || m.street[0] || m.town[0]) {
+        if (noMap(s)) return no(NAV_GO_NO_WAY, NoMap);
+        search(s, whither(s, m.place, m.street, m.number, m.town), name);
+        hurry(*this, s);
+        if (s.wish.searching) {
+            s.finder->forget();
+            return no(NAV_GO_NOT_FOUND, "The search took too long, so nothing was saved. Ask once more.");
+        }
+    } else if (m.here) {
+        if (!valid(s)) return no(NAV_GO_NO_WAY, "It isn't known where the car is right now, so this place can't be saved.");
+        system_navigation_NavPlace place{};
+        std::string shown = m.name;
+        shown[0] = char(std::toupper(static_cast<unsigned char>(shown[0])));
+        put(place.name, shown);
+        place.latitude = s.at.latitude, place.longitude = s.at.longitude;
+        saveAs(*this, s, name, place);
+    } else if (const auto* to = destination(s)) saveAs(*this, s, name, system_navigation_NavPlace(*to));
+    else return no(NAV_GO_NOTHING, "Which place shall be saved as " + name + ": where the car is now, or an address?", PLUGIN_INVALID);
+    if (s.wish.is) return tripAnswer(PLUGIN_REFUSED, *this, s);      // a question, or nothing found
+    auto done = tripAnswer(PLUGIN_OK, *this, s);
+    put(done.state.say, s.wish.first);
+    return done;
+}
+
+NavTripAnswer NavigationPlugin::handle_call(const NavUnsave& m, NavigationPluginState& s) {
+    const std::string name = NamedPlaces::called(m.name);
+    if (name == "last") {
+        s.named->forgetLast();
+        s.places->forgetHistory();
+        placed(*this, s);
+        return tripAnswer(PLUGIN_OK, *this, s);
+    }
+    const auto* one = s.named->find(name);
+    if (!one) {
+        wish(s, NAV_GO_NOT_SAVED, "No place is saved as " + name + ".");
+        return tripAnswer(PLUGIN_NO_SUCH, *this, s);
+    }
+    const std::string id = one->place.id;
+    s.named->drop(name);
+    if (std::none_of(s.named->all().begin(), s.named->all().end(), [&](const auto& n) { return id == n.place.id; })) s.places->forget(id);
+    placed(*this, s);
+    return tripAnswer(PLUGIN_OK, *this, s);
 }
 
 }  // namespace system_navigation

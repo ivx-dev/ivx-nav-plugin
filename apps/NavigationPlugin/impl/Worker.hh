@@ -1,6 +1,7 @@
 // Answers one kind of question on a thread of its own, one at a time; of several asked, the last alone counts.
 #pragma once
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
@@ -41,6 +42,11 @@ public:
         m_done.reset();
         m_wanted = 0;
     }
+    // Until an answer waits in take(), this long at the most; `ready` comes all the same.
+    bool await(std::chrono::milliseconds most) {
+        std::unique_lock<std::mutex> lock(m_mutex);
+        return m_answered.wait_for(lock, most, [this] { return m_done.has_value(); });
+    }
     std::optional<std::pair<uint32_t, Answer>> take() {
         const std::lock_guard<std::mutex> lock(m_mutex);
         return std::exchange(m_done, std::nullopt);
@@ -63,6 +69,7 @@ private:
             if (m_wanted != asked.first) continue;
             m_done.emplace(asked.first, std::move(answer));
             lock.unlock();
+            m_answered.notify_all();
             m_ready();
             lock.lock();
         }
@@ -70,7 +77,7 @@ private:
     const std::function<Answer(const Question&, const GivenUp&)> m_work;
     const std::function<void()> m_ready;
     std::mutex m_mutex;
-    std::condition_variable m_wake;
+    std::condition_variable m_wake, m_answered;
     std::optional<std::pair<uint32_t, Question>> m_asked;
     std::optional<std::pair<uint32_t, Answer>> m_done;
     uint32_t m_wanted = 0;                           // the ticket whose answer is wanted; 0: none

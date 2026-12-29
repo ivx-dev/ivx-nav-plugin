@@ -145,6 +145,34 @@ THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavStop)
 #define THEIA_CODEC_system_navigation_NavRemote
 THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavRemote)
 #endif
+#ifndef THEIA_CODEC_system_navigation_NavTripNow
+#define THEIA_CODEC_system_navigation_NavTripNow
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavTripNow)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavTrip
+#define THEIA_CODEC_system_navigation_NavTrip
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavTrip)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavGoTo
+#define THEIA_CODEC_system_navigation_NavGoTo
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavGoTo)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavTripAnswer
+#define THEIA_CODEC_system_navigation_NavTripAnswer
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavTripAnswer)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavEnd
+#define THEIA_CODEC_system_navigation_NavEnd
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavEnd)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavSave
+#define THEIA_CODEC_system_navigation_NavSave
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavSave)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavUnsave
+#define THEIA_CODEC_system_navigation_NavUnsave
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavUnsave)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `NavPhase` / `NAV_PHASE_UNKNOWN`
@@ -204,4 +232,24 @@ inline constexpr NavMapsProblem NAV_MAPS_BROKEN = system_navigation_NavMapsProbl
 inline constexpr NavMapsProblem NAV_MAPS_NOT_THERE = system_navigation_NavMapsProblem_NavMapsProblem_NAV_MAPS_NOT_THERE;
 inline constexpr NavMapsProblem NAV_MAPS_NOT_WRITTEN = system_navigation_NavMapsProblem_NavMapsProblem_NAV_MAPS_NOT_WRITTEN;
 inline constexpr NavMapsProblem NAV_MAPS_GUIDING = system_navigation_NavMapsProblem_NavMapsProblem_NAV_MAPS_GUIDING;
+using NavAble = system_navigation_NavAble;
+inline constexpr NavAble NAV_ABLE_UNKNOWN = system_navigation_NavAble_NavAble_NAV_ABLE_UNKNOWN;
+inline constexpr NavAble NAV_READY = system_navigation_NavAble_NavAble_NAV_READY;
+inline constexpr NavAble NAV_NO_MAP = system_navigation_NavAble_NavAble_NAV_NO_MAP;
+inline constexpr NavAble NAV_NO_POSITION = system_navigation_NavAble_NavAble_NAV_NO_POSITION;
+using NavGo = system_navigation_NavGo;
+inline constexpr NavGo NAV_GO_NONE = system_navigation_NavGo_NavGo_NAV_GO_NONE;
+inline constexpr NavGo NAV_GO_LOOKING = system_navigation_NavGo_NavGo_NAV_GO_LOOKING;
+inline constexpr NavGo NAV_GO_STARTED = system_navigation_NavGo_NavGo_NAV_GO_STARTED;
+inline constexpr NavGo NAV_GO_WHICH = system_navigation_NavGo_NavGo_NAV_GO_WHICH;
+inline constexpr NavGo NAV_GO_NOT_FOUND = system_navigation_NavGo_NavGo_NAV_GO_NOT_FOUND;
+inline constexpr NavGo NAV_GO_NOT_SAVED = system_navigation_NavGo_NavGo_NAV_GO_NOT_SAVED;
+inline constexpr NavGo NAV_GO_NO_WAY = system_navigation_NavGo_NavGo_NAV_GO_NO_WAY;
+inline constexpr NavGo NAV_GO_NO_STOPS = system_navigation_NavGo_NavGo_NAV_GO_NO_STOPS;
+inline constexpr NavGo NAV_GO_OVERTAKEN = system_navigation_NavGo_NavGo_NAV_GO_OVERTAKEN;
+inline constexpr NavGo NAV_GO_NOTHING = system_navigation_NavGo_NavGo_NAV_GO_NOTHING;
+using NavNear = system_navigation_NavNear;
+inline constexpr NavNear NAV_NEAR_NOT_SAID = system_navigation_NavNear_NavNear_NAV_NEAR_NOT_SAID;
+inline constexpr NavNear NAV_NEAR_ME = system_navigation_NavNear_NavNear_NAV_NEAR_ME;
+inline constexpr NavNear NAV_NEAR_DESTINATION = system_navigation_NavNear_NavNear_NAV_NEAR_DESTINATION;
 }  // namespace system_navigation

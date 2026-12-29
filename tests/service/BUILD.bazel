@@ -26,6 +26,18 @@ cc_test(
     deps = ["//apps/NavigationPlugin/lib:navigation_lib"],
 )
 
+# What is said to Nina, as the calls that she makes of it.
+cc_test(
+    name = "spoken_test",
+    size = "small",
+    srcs = ["spoken_test.cc"],
+    args = ["$(rootpath //apps/NavigationPlugin/main:navigation)", "tests/service/land"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = ["//apps/NavigationPlugin/main:navigation"] + glob(["land/**"]),
+    tags = ["block-network", "resources:tipc:1"],
+    deps = ["//apps/NavigationPlugin/lib:navigation_lib"],
+)
+
 # With the vehicle's Databroker itself, of the image's version, and a car that says where it is.
 cc_test(
     name = "position_test",
@@ -49,6 +61,25 @@ cc_binary(
     name = "way",
     srcs = ["way.cc"],
     copts = ["-std=c++17"],
+    deps = ["//apps/NavigationPlugin/impl:router"],
+)
+
+cc_binary(
+    name = "said",
+    srcs = ["said.cc"],
+    copts = ["-std=c++17"],
+    deps = ["//apps/NavigationPlugin/impl:router"],
+)
+
+# What is said to Nina: the place that is meant, or the question, on an invented land (land.py).
+cc_test(
+    name = "where_test",
+    size = "small",
+    srcs = ["where_test.cc"],
+    args = ["tests/service/land", "tests/service/town"],
+    copts = ["-std=c++17", "-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = glob(["land/**", "town/**"]),
+    tags = ["block-network"],
     deps = ["//apps/NavigationPlugin/impl:router"],
 )
 

@@ -7,6 +7,7 @@
 #include "impl/Places.hh"
 #include "impl/Router.hh"
 #include "impl/Search.hh"
+#include "impl/Where.hh"
 #include "impl/Worker.hh"
 #include "lib/navigation_codecs.hh"
 
@@ -26,6 +27,18 @@ using Clock = std::chrono::steady_clock;
 struct Waiting {  // a prompt that waits for the focus
     system_navigation_NavPrompt prompt;
     Clock::time_point until;
+};
+
+// What a person asked Nina for last: to go somewhere, or to save a place under a name.
+struct Wish {
+    system_navigation_NavGo is = system_navigation_NavGo_NavGo_NAV_GO_NONE;
+    std::string say;                                   // and `is` and `choices` with it, until then
+    Clock::time_point until;
+    std::vector<Target> choices;
+    std::string number;                                // the house's that was asked for, and is wanted of a choice too
+    bool searching = false, planning = false;          // LOOKING: the finder has it, or the planner
+    std::string save;                                  // not to go there: the name to save it under
+    std::string first;                                 // what is said before the rest once it goes there
 };
 
 struct NavigationPluginState {
@@ -48,6 +61,7 @@ struct NavigationPluginState {
     std::unique_ptr<Worker<Wanted, std::vector<system_navigation_NavPlace>>> searcher;      // none: the tests' five places
     // The kept places.
     std::unique_ptr<KeptPlaces> places;
+    std::unique_ptr<NamedPlaces> named;
     uint32_t placesRevision = 1;
     // A preview, and what is guided.
     uint32_t routes = 0;
@@ -83,6 +97,12 @@ struct NavigationPluginState {
     bool remote = false;
     Clock::time_point remoteUntil;
     std::unique_ptr<ivx::plugin::Attach> attach;
+    // Nina's part.
+    Wish wish;
+    uint32_t wishes = 0;                               // the finder's tickets
+    std::unique_ptr<Worker<Whither, Where>> finder;    // with a connection of its own; none: the tests' stand-ins, which have no map
+    std::unique_ptr<ivx::plugin::Attach> nina;
+    std::string ninaKnows;                             // of the trip, as she was told last that it changed
 };
 
 }  // namespace system_navigation

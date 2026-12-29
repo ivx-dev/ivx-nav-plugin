@@ -225,6 +225,16 @@ int main(int argc, char** argv) {
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavRemote, NavigationAnswer>(
             navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavTripNow, NavTrip>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavGoTo, NavTripAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavEnd, NavTripAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavSave, NavTripAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavUnsave, NavTripAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
         // ---- process groups (pg): MANUAL pub/sub control (OTP pg shape) ----
         // The node OWNS its membership: pg_join<T>() to CONSUME a group,
         // pg_watch<T>()/broadcast_*() to PRODUCE, pg_leave<T>() to stop — from its
