@@ -44,6 +44,11 @@ Rectangle {
     property bool started: false
     onStateChanged: if (started && state.phase === "guiding" && !state.offer) { started = false; opened = false }
 
+    // Guidance that something else started, Nina's word: what was looked for here is not wanted any more. By where to, for a new way to the same place is none
+    // of a person's; and a question of hers changes nothing, so the search stays under it.
+    readonly property string guided: state.phase === "guiding" ? state.destination || "?" : ""
+    onGuidedChanged: if (guided !== "" && opened && !started) { opened = false; query = ""; asked("search", "") }
+
     // Nothing underneath also reacts to a press
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: w => w.accepted = true }
 

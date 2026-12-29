@@ -100,6 +100,27 @@ TestCase {
         verify(said.includes("preview")); verify(!pane.map.kept.threeD)
         pane.width = 910; pane.height = 400
     }
+    // Guidance that is started elsewhere, by Nina: the search goes, with its words and the keyboard. Not at her question, nor at a new way to the same place.
+    function test_started_elsewhere_data() { return [{ tag: "wide", w: 910 }, { tag: "narrow", w: 640 }, { tag: "a third", w: 455 }] }
+    function test_started_elsewhere(row) {
+        const all = drive.state, comes = more => { pane.state = Object.assign({}, all, more); waitForRendering(pane, 100) }
+        pane.width = row.w
+        pane.search.open(); pane.search.type("old"); said = []
+        verify(find("query").activeFocus)
+        comes({ phase: "browsing", planning: true }); comes({ phase: "browsing" })                  // she looks, and asks which
+        verify(pane.search.opened); compare(pane.search.query, "old")
+        comes({ phase: "guiding", destination: "Turda", way: 7 })
+        verify(!pane.search.opened); compare(pane.search.query, ""); compare(find("query").text, ""); verify(!find("query").activeFocus)
+        verify(!Qt.inputMethod.visible)
+        compare(said, ["search"])                                                                   // which is of no words: they are not asked for again either
+        pane.search.open(); keys("ol"); compare(pane.search.query, "ol")                             // during a drive one may look for another place
+        comes({ phase: "guiding", destination: "Turda", way: 8 })                                   // beside the way: a new one
+        verify(pane.search.opened); compare(pane.search.query, "ol")
+        comes({ phase: "guiding", destination: "Cluj-Napoca", way: 9 })                              // "no, to Cluj instead"
+        verify(!pane.search.opened); compare(pane.search.query, "")
+        pane.search.open(); comes({ phase: "arrived", destination: "Cluj-Napoca" }); verify(pane.search.opened)
+        pane.state = Qt.binding(() => test.drive.state); pane.width = 910
+    }
     function test_nothing_found() {
         mouseClick(find("search"))
         pane.search.type("qqq")
