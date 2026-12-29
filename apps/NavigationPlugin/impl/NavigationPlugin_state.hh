@@ -74,6 +74,8 @@ struct NavigationPluginState {
     std::unique_ptr<Maps> store;
     std::vector<MapHere> mapsHere;                     // as they were seen last
     std::string mapPath;                               // of the one that is open
+    std::vector<SearchHere> searchesHere;              // beside them
+    std::string searchPath;                            // where the search that is open is: in the map, or one of these
     std::string disk;
     uint32_t mapsChange = 1;
     uint32_t ticket = 0;

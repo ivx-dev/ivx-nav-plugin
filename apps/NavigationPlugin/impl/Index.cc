@@ -85,8 +85,8 @@ std::optional<std::string> run(const std::vector<std::string>& what) {
 
 }  // namespace
 
-const Offer* Index::find(const std::string& region) const {
-    for (const auto& one : maps)
+const Offer* Index::find(const std::string& region, bool part) const {
+    for (const auto& one : part ? searches : maps)
         if (one.region == region) return &one;
     return nullptr;
 }
@@ -130,19 +130,30 @@ bool parse(const std::string& json, Index& index) {
             made.hosts.push_back(one.GetString());
         }
     }
-    const auto maps = all.FindMember("maps");
-    if (maps == all.MemberEnd() || !maps->value.IsArray() || maps->value.Size() > 64) return false;
-    std::set<std::string> seen;
-    for (const auto& one : maps->value.GetArray()) {
-        if (!one.IsObject()) return false;
-        Offer o{text(one, "region"), text(one, "name"), text(one, "version"), text(one, "file"), text(one, "url"), text(one, "sha256"), text(one, "attribution"),
-                number(one, "size"), number(one, "unpacked")};
-        constexpr uint64_t Most = uint64_t(1) << 40;
-        if (!isRegion(o.region) || !seen.insert(o.region).second || !isVersion(o.version) || !words(o.name, 47) || !words(o.attribution, 95)) return false;
-        if (!std::regex_match(o.file, std::regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")) || !std::regex_match(o.sha256, std::regex("[0-9a-f]{64}"))) return false;
-        if (!o.url.empty() && (o.url.rfind("https://", 0) != 0 || o.url.size() > 500 || !words(o.url, 500))) return false;
-        if (!o.size || o.size > Most || !o.unpacked || o.unpacked > Most) return false;
-        made.maps.push_back(std::move(o));
+    for (const bool part : {false, true}) {
+        const auto maps = all.FindMember(part ? "searches" : "maps");
+        if (part && maps == all.MemberEnd()) break;
+        if (maps == all.MemberEnd() || !maps->value.IsArray() || maps->value.Size() > 64) return false;
+        std::set<std::string> seen;
+        for (const auto& one : maps->value.GetArray()) {
+            if (!one.IsObject()) return false;
+            Offer o{text(one, "region"), text(one, "name"), text(one, "version"), text(one, "file"), text(one, "url"), text(one, "sha256"), text(one, "attribution"),
+                    number(one, "size"), number(one, "unpacked")};
+            constexpr uint64_t Most = uint64_t(1) << 40;
+            if (!isRegion(o.region) || !seen.insert(o.region).second || !isVersion(o.version) || !words(o.name, 47) || !words(o.attribution, 95)) return false;
+            if (!std::regex_match(o.file, std::regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")) || !std::regex_match(o.sha256, std::regex("[0-9a-f]{64}"))) return false;
+            if (!o.url.empty() && (o.url.rfind("https://", 0) != 0 || o.url.size() > 500 || !words(o.url, 500))) return false;
+            if (!o.size || o.size > Most || !o.unpacked || o.unpacked > Most) return false;
+            if (part) {
+                const auto fits = one.FindMember("fits");
+                if (fits == one.MemberEnd() || !fits->value.IsArray() || fits->value.Empty() || fits->value.Size() > 16) return false;
+                for (const auto& version : fits->value.GetArray()) {
+                    if (!version.IsString() || !isVersion(version.GetString())) return false;
+                    o.fits.push_back(version.GetString());
+                }
+            }
+            (part ? made.searches : made.maps).push_back(std::move(o));
+        }
     }
     index = std::move(made);
     return true;

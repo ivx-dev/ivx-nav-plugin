@@ -71,7 +71,7 @@ QtObject {
         })) { mapsHave = -1; againMaps.restart() }
     }
     property Timer againMaps: Timer { interval: 1000; onTriggered: service.fetchMaps() }
-    function askMaps(what, region) { model.call(what, region ? { region: region } : {}, (came, reply) => { if (came && reply.maps) service.maps = reply.maps }) }
+    function askMaps(what, region) { model.call(what, !region ? {} : typeof region === "string" ? { region: region } : region, (came, reply) => { if (came && reply.maps) service.maps = reply.maps }) }
 
     // Of what is typed only the newest is asked for, one at a time.
     // The presenter back from a crash knows of no search: the last one is asked anew.

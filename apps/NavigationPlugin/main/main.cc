@@ -191,6 +191,8 @@ int main(int argc, char** argv) {
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavPlacesAsk, NavPlaces>(
             navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavPlaceAsk, NavPlaceIs>(
+            navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavMapsAsk, NavMaps>(
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavMapsLook, NavMapsAnswer>(

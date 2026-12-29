@@ -85,6 +85,7 @@ const char* word(Why why) {
         case Why::NotThere: return "not_there";
         case Why::NotWritten: return "not_written";
         case Why::Guiding: return "guiding";
+        case Why::NoFit: return "no_fit";
     }
     return "";
 }
@@ -190,6 +191,7 @@ struct Maps::Part {
         std::ostringstream out;
         out << "region " << offer.region << "\nname " << offer.name << "\nversion " << offer.version << "\nsha256 " << offer.sha256 << "\naddress " << address
             << "\nsize " << offer.size << "\nunpacked " << offer.unpacked << "\ngoing " << going << "\n";
+        for (const auto& version : offer.fits) out << "fits " << version << "\n";
         for (const auto& host : hosts) out << "host " << host << "\n";
         return out.str();
     }
@@ -208,6 +210,7 @@ struct Maps::Part {
             if (key == "size") p->offer.size = std::strtoull(is.c_str(), nullptr, 10);
             if (key == "unpacked") p->offer.unpacked = std::strtoull(is.c_str(), nullptr, 10);
             if (key == "going") p->going = is == "1";
+            if (key == "fits") p->offer.fits.push_back(is);
             if (key == "host") p->hosts.push_back(is);
         }
         const auto& o = p->offer;
@@ -226,7 +229,7 @@ Maps::Maps(Places places, std::function<void()> changed, Said said) : m_places(s
             std::istringstream mark(text(at(".loading/at")));   // form, bytes of the package, ...
             uint64_t form = 0, had = 0;
             mark >> form >> had;
-            m_now.loading = Loading{o.region, o.name, o.version, o.size, had, m_part->going, false};
+            m_now.loading = Loading{o.region, o.name, o.version, o.size, had, o.part(), m_part->going, false};
         } else gone(at(".loading"));
     }
     m_thread = std::thread([this] { run(); });
@@ -254,6 +257,37 @@ std::vector<MapHere> Maps::here() const {
     return all;
 }
 
+std::vector<SearchHere> Maps::searches() const {
+    std::vector<SearchHere> all;
+    std::error_code bad;
+    for (const auto& one : fs::directory_iterator(m_places.own, bad)) {
+        if (one.path().filename().string().rfind(".search-", 0) != 0 || !one.is_directory(bad) || one.is_symlink(bad)) continue;
+        SearchHere is;
+        is.path = one.path().string();
+        std::istringstream line(text(is.path + "/version")), fits(text(is.path + "/fits"));
+        if (!(line >> is.region >> is.version) || !isRegion(is.region) || !isVersion(is.version)) continue;
+        for (std::string version; fits >> version;) is.fits.push_back(version);
+        is.size = fs::file_size(is.path + "/search.sqlite", bad);
+        if (!bad && m_places.reads && m_places.reads(is.path)) all.push_back(std::move(is));
+    }
+    std::sort(all.begin(), all.end(), [](const auto& a, const auto& b) { return a.path < b.path; });
+    return all;
+}
+
+const SearchHere* Maps::searchFor(const std::vector<SearchHere>& of, const MapHere& map) {
+    const SearchHere* best = nullptr;
+    for (const auto& one : of)
+        if (one.fit(map) && (!best || one.version > best->version)) best = &one;
+    return best;
+}
+
+void Maps::tidy() {
+    const auto maps = here();
+    const auto all = searches();
+    for (const auto& one : all)
+        if (std::none_of(maps.begin(), maps.end(), [&](const auto& map) { return searchFor(all, map) == &one; }) && away(one.path)) say(one.region, one.version, one.size, "removed", Why::None, true);
+}
+
 Maps::Now Maps::now() const {
     const std::lock_guard lock(m_mutex);
     return m_now;
@@ -273,21 +307,21 @@ bool Maps::choose(const std::string& path) {
     return ::symlink((path.rfind(mine, 0) == 0 ? path.substr(mine.size()) : path).c_str(), next.c_str()) == 0 && ::rename(next.c_str(), link.c_str()) == 0;
 }
 
-void Maps::say(const std::string& region, const std::string& version, uint64_t size, const char* what, Why why) const {
+void Maps::say(const std::string& region, const std::string& version, uint64_t size, const char* what, Why why, bool part) const {
     const bool well = why == Why::None;
-    m_said(well, "map " + region + " " + version + ", " + std::to_string((size + (1u << 20) - 1) >> 20) + " MB: " + what + (well ? "" : std::string(": ") + word(why)));
+    m_said(well, (part ? "search " : "map ") + region + " " + version + ", " + std::to_string((size + (1u << 20) - 1) >> 20) + " MB: " + what + (well ? "" : std::string(": ") + word(why)));
 }
 
-void Maps::explain(Why why, const std::string& region) {
+void Maps::explain(Why why, const std::string& region, bool part) {
     const std::lock_guard lock(m_mutex);
-    m_now.why = why, m_now.region = region;
+    m_now.why = why, m_now.region = region, m_now.part = part;
 }
 
 bool Maps::look() {
     {
         const std::lock_guard lock(m_mutex);
         if (m_now.looking || (m_now.loading && m_now.loading->going)) return false;
-        m_now.region.clear();
+        m_now.region.clear(), m_now.part = false;
         m_now.why = m_now.folder ? Why::None : Why::NoFolder;
         if (!m_now.folder) return true;
         m_look = m_now.looking = true;
@@ -296,26 +330,28 @@ bool Maps::look() {
     return true;
 }
 
-bool Maps::load(const std::string& region) {
+bool Maps::load(const std::string& region, bool part) {
     {
         const std::lock_guard lock(m_mutex);
         if (m_now.looking || (m_now.loading && m_now.loading->going)) return false;
-        const auto* offer = m_now.index.find(region);
-        const bool same = m_part && m_part->offer.region == region && (!offer || offer->sha256 == m_part->offer.sha256);   // goes on
+        const auto* offer = m_now.index.find(region, part);
+        const bool same = m_part && m_part->offer.part() == part && m_part->offer.region == region && (!offer || offer->sha256 == m_part->offer.sha256);   // goes on
         if (!offer && !same) return false;
-        m_now.region = region;
+        m_now.region = region, m_now.part = part;
         m_now.why = !m_now.folder ? Why::NoFolder : Why::None;
         if (!m_now.folder) return true;
         if (!same) {
-            const auto no = [&](Why why) { return m_now.why = why, say(offer->region, offer->version, offer->size, "failed", why), true; };
+            const auto no = [&](Why why) { return m_now.why = why, say(offer->region, offer->version, offer->size, "failed", why, part), true; };
             if (today() > m_now.index.valid_until) return no(Why::Ended);
-            auto part = std::make_unique<Part>();
-            part->offer = *offer;
-            part->hosts = m_now.index.hosts;
-            part->address = offer->url.empty() ? market(m_places.market).server + "/" + offer->file : offer->url;
-            if (part->address.front() == '/') return no(Why::NoServer);
-            m_part = std::move(part);
-            m_now.loading = Loading{offer->region, offer->name, offer->version, offer->size, 0, true, false};
+            const auto maps = part ? here() : std::vector<MapHere>();
+            if (part && std::none_of(maps.begin(), maps.end(), [&](const auto& map) { return SearchHere{region, offer->version, "", offer->fits, 0}.fit(map); })) return no(Why::NoFit);
+            auto next = std::make_unique<Part>();
+            next->offer = *offer;
+            next->hosts = m_now.index.hosts;
+            next->address = offer->url.empty() ? market(m_places.market).server + "/" + offer->file : offer->url;
+            if (next->address.front() == '/') return no(Why::NoServer);
+            m_part = std::move(next);
+            m_now.loading = Loading{offer->region, offer->name, offer->version, offer->size, 0, part, true, false};
             away(at(".loading"));
             m_sweep = true;
         }
@@ -327,7 +363,7 @@ bool Maps::load(const std::string& region) {
             m_now.why = Why::NotWritten;
         }
         const auto& o = m_part->offer;
-        say(o.region, o.version, o.size, m_now.why != Why::None ? "failed" : same ? "goes on" : "begun", m_now.why);
+        say(o.region, o.version, o.size, m_now.why != Why::None ? "failed" : same ? "goes on" : "begun", m_now.why, part);
     }
     m_wake.notify_all();
     return true;
@@ -355,12 +391,12 @@ bool Maps::stop() {
     return true;
 }
 
-bool Maps::drop(const std::string& region) {
+bool Maps::drop(const std::string& region, bool part) {
     {
         const std::lock_guard lock(m_mutex);
-        if (!m_now.loading || m_now.loading->going || m_now.loading->region != region) return false;
+        if (!m_now.loading || m_now.loading->going || m_now.loading->region != region || m_now.loading->part != part) return false;
         const auto& o = m_part->offer;
-        say(o.region, o.version, m_now.loading->taken, "removed, what had come of it");
+        say(o.region, o.version, m_now.loading->taken, "removed, what had come of it", Why::None, part);
         m_part.reset();
         m_now.loading.reset();
         m_now.why = Why::None;
@@ -378,6 +414,7 @@ bool Maps::remove(const MapHere& map) {
         if (!away(map.path)) return false;
         m_sweep = true;
         say(map.region, map.version, map.size, "removed");
+        tidy();
     }
     if (chosen() == map.path) choose("");
     m_wake.notify_all();
@@ -459,8 +496,8 @@ void Maps::finish(std::unique_lock<std::mutex>& lock, Why why, bool keep) {
     m_wait = 0;
     m_now.why = why;
     const auto& o = m_part->offer;
-    m_now.region = o.region;
-    say(o.region, o.version, o.size, why != Why::None ? "failed" : keep ? "stopped" : "done", why);
+    m_now.region = o.region, m_now.part = o.part();
+    say(o.region, o.version, o.size, why != Why::None ? "failed" : keep ? "stopped" : "done", why, o.part());
     m_part->to.reset();
     if (keep) {
         m_part->going = m_now.loading->going = m_now.loading->checking = false;
@@ -543,8 +580,8 @@ void Maps::loadNow(std::unique_lock<std::mutex>& lock) {
     if (!to->problem().empty() || long_ || got.is == Got::Broken) return over(Why::Broken, false);
     if (got.is == Got::Cut || (got.is == Got::All && to->taken() < o.size)) {
         lock.lock();                                  // it goes on by itself: the person asked for it
-        if (m_now.why != Why::NotReached) say(o.region, o.version, o.size, "waits and tries again", Why::NotReached);   // once, however often it is tried
-        m_now.why = Why::NotReached, m_now.region = o.region;
+        if (m_now.why != Why::NotReached) say(o.region, o.version, o.size, "waits and tries again", Why::NotReached, o.part());   // once, however often it is tried
+        m_now.why = Why::NotReached, m_now.region = o.region, m_now.part = o.part();
         m_wait = std::min(m_wait && to->taken() == began ? m_wait * 2 : m_places.again, 60000);
         lock.unlock();
         m_changed();
@@ -558,9 +595,26 @@ void Maps::loadNow(std::unique_lock<std::mutex>& lock) {
     { const std::lock_guard again(m_mutex); m_now.loading->checking = true, m_now.loading->taken = o.size, m_now.why = Why::None; }
     m_changed();
     keep();
-    const std::string wrong = wrongIn(folder, given_up);
+    const std::string wrong = wrongIn(folder, given_up, o.part());
     if (m_ending) { part.to.reset(); lock.lock(); return; }
     if (m_stop) return over(Why::None, true);
+    if (o.part()) {                                   // beside its map, in one step; until then, and where anything is wrong, the search is the one before
+        std::istringstream line(text(folder + "/version")), fits(text(folder + "/fits"));
+        std::string region, version;
+        std::vector<std::string> all;
+        line >> region >> version;
+        for (std::string one; fits >> one;) all.push_back(one);
+        if (!wrong.empty() || region != o.region || version != o.version || all != o.fits || !m_places.reads || !m_places.reads(folder)) return over(Why::Broken, false);
+        const auto maps = here();
+        if (std::none_of(maps.begin(), maps.end(), [&](const auto& map) { return SearchHere{region, version, "", all, 0}.fit(map); })) return over(Why::NoFit, false);
+        const std::string place = at((".search-" + region + "-" + version).c_str());
+        away(place);
+        if (::rename(folder.c_str(), place.c_str()) || !down(m_places.own)) return over(Why::NotWritten, true);
+        tidy();                                       // the one that it takes the place of
+        lock.lock();
+        m_sweep = true;
+        return finish(lock, Why::None, false);
+    }
     const auto is = mapIn(folder, false);
     if (!wrong.empty() || !is || is->region != o.region || is->version != o.version) return over(Why::Broken, false);
     const std::string place = at((o.region + "-" + o.version).c_str());

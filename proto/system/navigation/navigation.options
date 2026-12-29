@@ -23,11 +23,17 @@ system_navigation.NavigationState.maps   max_size:96
 system_navigation.NavigationState.kept   max_size:32
 system_navigation.NavRoutePart.shape   max_size:4096
 system_navigation.NavPlaces.kept   max_count:24
+system_navigation.NavPlaceAsk.place   max_size:32
+system_navigation.NavPlaceIs.id   max_size:32
+system_navigation.NavPlaceIs.name   max_size:48
+system_navigation.NavPlaceIs.where   max_size:48
+system_navigation.NavPlaceIs.away   max_size:24
 system_navigation.NavMap.region   max_size:32
 system_navigation.NavMap.name   max_size:48
 system_navigation.NavMap.version   max_size:24
 system_navigation.NavMap.newer   max_size:24
 system_navigation.NavMap.attribution   max_size:96
+system_navigation.NavMap.search   max_size:24
 system_navigation.NavMaps.map   max_count:24
 system_navigation.NavMaps.list_until   max_size:16
 system_navigation.NavMaps.problem_region   max_size:32
@@ -40,7 +46,7 @@ system_navigation.NavPreviewAsk.place   max_size:32
 system_navigation.NavChoice.name   max_size:64
 system_navigation.NavChoice.where   max_size:64
 system_navigation.NavChoice.away   max_size:24
-system_navigation.NavTrip.say   max_size:256
+system_navigation.NavTrip.say   max_size:384
 system_navigation.NavTrip.choices   max_count:3
 system_navigation.NavTrip.destination   max_size:64
 system_navigation.NavTrip.where   max_size:64

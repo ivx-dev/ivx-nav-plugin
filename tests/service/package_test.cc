@@ -141,6 +141,15 @@ int main() {
     const auto with = [&](const std::string& a, const std::string& b) { std::string s = good; s.replace(s.find(a), a.size(), b); return parse(s, i); };
     CHECK(!with("\"schema\": 1", "\"schema\": 2") && !with("town", "../town") && !with("2026-01-01", "1/..") && !with("t.ivxmap", "../t") && !with(sum, "ab") && !with("\"size\": 5", "\"size\": -5") && !with("\"size\": 5", "\"size\": \"5\""));
     CHECK(!with("\"file\"", "\"url\": \"http://10.0.0.1/x\", \"file\"") && with("\"file\"", "\"url\": \"https://h.example/x\", \"file\"") && !parse("", i) && !parse("[]", i) && i.number == 3);
+    std::string entry = good.substr(good.find("[{") + 1), whole = good;     // the searches alone: the same, and what they fit
+    entry = entry.substr(0, entry.find("}") );
+    whole.insert(whole.rfind('}'), ", \"searches\": [" + entry + ", \"fits\": [\"2026-01-01\"]}]");
+    CHECK(parse(whole, i) && i.maps.size() == 1 && i.searches.size() == 1 && i.maps[0].fits.empty() && i.find("town", true)->fits == std::vector<std::string>{"2026-01-01"});
+    for (const char* bad : {"[]", "\"2026-01-01\"", "[1]", "[\"\"]", "[\"../x\"]"}) {
+        std::string s = whole;
+        CHECK(!parse(s.replace(s.find("[\"2026-01-01\"]"), 14, bad), i));
+    }
+    CHECK(parse(good, i) && i.searches.empty());
     std::puts("PASS PK-04 the server's address and the list are taken in their one form alone");
     return 0;
 }

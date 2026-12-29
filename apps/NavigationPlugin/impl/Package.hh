@@ -66,7 +66,7 @@ private:
     uint64_t m_left = 0, m_in = 0, m_pad = 0, m_unpacked = 0, m_taken = 0, m_out = 0;
 };
 
-// Every file of `folder` is in its SHA256SUMS and is what that says, and the files that a map needs are there; empty, else why not.
-std::string wrongIn(const std::string& folder, const std::function<bool()>& given_up);
+// Every file of `folder` is in its SHA256SUMS and is what that says, and the files that a map (`part`: a search alone) needs are there; empty, else why not.
+std::string wrongIn(const std::string& folder, const std::function<bool()>& given_up, bool part = false);
 
 }  // namespace system_navigation

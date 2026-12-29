@@ -25,7 +25,7 @@ Item {
 
     // What a person asked for: search (the words), preview (a place), start (a preview), drop (it), stop (what is guided),
     // keep (its destination, or not any more), forget (a place; none: the history),
-    // maps_look, map_load, map_stop, map_remove, map_choose (a region)
+    // maps_look, map_load, map_stop, map_remove, map_choose (a region; of its search alone: { region, part: true })
     signal asked(string what, var value)
 
     readonly property var map: full.item ? full.item.map : null

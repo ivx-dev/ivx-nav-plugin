@@ -283,7 +283,7 @@ bool Unpacker::resume(const std::string& mark) {
 
 // ---- The files again, as they are on the disk.
 
-std::string wrongIn(const std::string& folder, const std::function<bool()>& given_up) {
+std::string wrongIn(const std::string& folder, const std::function<bool()>& given_up, bool part) {
     namespace fs = std::filesystem;
     std::ifstream list(folder + "/SHA256SUMS");
     if (!list) return "it has no list of its files";
@@ -307,6 +307,7 @@ std::string wrongIn(const std::string& folder, const std::function<bool()>& give
         if (!one.is_regular_file(bad) || one.is_symlink(bad) || !named.count(fs::relative(one.path(), folder, bad).string())) return "it has a file that its list does not name";
     }
     if (bad) return "it cannot be read";
+    if (part) return named == std::set<std::string>{"SHA256SUMS", "version", "fits", "search.sqlite"} ? "" : "it is no search alone";
     for (const char* wanted : {"version", "tiles.pmtiles", "search.sqlite", "valhalla/valhalla.json", "valhalla/valhalla_tiles.tar", "share/styles/3d/style.json", "share/styles/night/style.json"})
         if (!named.count(wanted)) return std::string(wanted) + " is not in it";
     return {};

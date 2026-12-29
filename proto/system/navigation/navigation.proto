@@ -67,6 +67,7 @@ enum NavMapsProblem {
     NavMapsProblem_NAV_MAPS_NOT_THERE = 8;
     NavMapsProblem_NAV_MAPS_NOT_WRITTEN = 9;
     NavMapsProblem_NAV_MAPS_GUIDING = 10;
+    NavMapsProblem_NAV_MAPS_NO_FIT = 11;
 }
 
 enum NavAble {
@@ -207,6 +208,18 @@ message NavPlaces {
     repeated NavKept kept = 2;
 }
 
+message NavPlaceAsk {
+    string place = 1;
+}
+
+message NavPlaceIs {
+    system_ivx_plugin.PluginReason reason = 1;
+    string id = 2;
+    string name = 3;
+    string where = 4;
+    string away = 5;
+}
+
 message NavKeep {
     bool saved = 1;
 }
@@ -222,6 +235,8 @@ message NavMap {
     bool chosen = 8;
     string newer = 9;
     string attribution = 10;
+    bool part = 11;
+    string search = 12;
 }
 
 message NavMapsAsk {
@@ -238,6 +253,7 @@ message NavMaps {
     string problem_region = 7;
     uint32 needs_mb = 8;
     uint32 has_mb = 9;
+    bool problem_part = 10;
 }
 
 message NavMapsLook {
@@ -246,6 +262,7 @@ message NavMapsLook {
 
 message NavMapLoad {
     string region = 1;
+    bool part = 2;
 }
 
 message NavMapStop {
@@ -254,6 +271,7 @@ message NavMapStop {
 
 message NavMapRemove {
     string region = 1;
+    bool part = 2;
 }
 
 message NavMapChoose {

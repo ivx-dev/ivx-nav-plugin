@@ -54,6 +54,21 @@ double slips(const std::string& a, const std::string& b) {            // Damerau
     return begun + std::min(0.9, 0.3 * (d[a.size()][b.size()] - begun));
 }
 
+namespace {
+struct Look : Bundle {
+    using Bundle::Bundle;
+    bool good() {
+        if (!open()) return false;
+        Statement p(m_db, "select id, name, kind, class, lat, lon, town, cell from p limit 1"), words(m_db, "select word from words limit 1"), kinds(m_db, "select label, word from kind, kind_word limit 1");
+        if (!p.step() || !words.step() || !kinds.step()) return false;
+        Statement names(m_db, "select names.rowid from names where names match ? limit 1");
+        names.bind(1, "\"" + words.text(0) + "\"*");
+        return names.step();
+    }
+};
+}  // namespace
+bool searchable(const std::string& maps) { return Look(maps).good(); }
+
 std::unique_ptr<Search> bundleSearch(const std::string& maps) { return std::make_unique<Bundle>(maps); }
 
 }  // namespace system_navigation

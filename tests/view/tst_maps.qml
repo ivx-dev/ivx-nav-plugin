@@ -56,10 +56,14 @@ TestCase {
             { tag: "loading", m: map("town", "loading", { percent: 37 }), says: "Loading · 37%", open: "stop" },
             { tag: "checking", m: map("town", "checking", { percent: 100 }), says: "Checking what came", open: "stop" },
             { tag: "stopped", m: map("town", "stopped", { percent: 37 }), says: "Stopped at 37%", open: "load remove" },
+            { tag: "its search is newer", m: map("town", "disk", { search: "2026-12-28", shown: true }), says: "On the car's map disk · 24 Dec 2026 · 640 MB · house numbers: 28 Dec 2026", open: "" },
+            { tag: "a search alone", m: map("town", "offered", { part: true, version: "2026-12-28", size_mb: 13 }), says: "28 Dec 2026 · 13 MB", open: "load", title: "House numbers for Town", button: "Update" },
+            { tag: "a search is stopped", m: map("town", "stopped", { part: true, percent: 37 }), says: "Stopped at 37%", open: "load remove", title: "House numbers for Town", button: "Go on" },
             { tag: "a day of another form", m: map("town", "offered", { version: "1" }), says: "Not on the car · 1 · 640 MB", open: "load" }]
     }
     function test_what_is_said(data) {
-        const list = shows([data.m]), name = data.m.is === "disk" ? "town.disk" : "town"
+        const list = shows([data.m]), name = data.m.is === "disk" ? "town.disk" : data.m.part ? "town.search" : "town"
+        if (data.title) { compare(findChild(row(list, name), "title").text, data.title); compare(findChild(row(list, name), "load").text, data.button) }
         compare(findChild(row(list, name), "says").text, data.says)
         compare(open(list, name), data.open)
         compare(findChild(list, "mapsCredit").text, "© OpenMapTiles © OpenStreetMap contributors")
@@ -70,6 +74,7 @@ TestCase {
             { tag: "not reached", more: { problem: "not_reached" }, says: "The map server is not reached" },
             { tag: "software", more: { problem: "no_folder" }, says: "The car's software must be updated first" },
             { tag: "broken", more: { problem: "broken", problem_region: "town" }, says: "Town: The map came broken. It was thrown away" },
+            { tag: "a broken search", more: { problem: "broken", problem_region: "town", problem_part: true }, says: "House numbers for Town: What came is broken. It was thrown away" },
             { tag: "guiding", more: { problem: "guiding", problem_region: "town" }, says: "Town: Not while the map guides" },
             { tag: "none", more: {}, says: "" }]
     }
@@ -80,7 +85,7 @@ TestCase {
         compare(findChild(list, "look").open, data.more.problem !== "no_folder")
     }
     function test_every_word_has_its_line() {
-        for (const p of ["no_folder", "no_server", "not_reached", "refused", "ended", "no_room", "broken", "not_there", "not_written", "guiding"]) verify(Guide.mapsProblem({ problem: p }), p)
+        for (const p of ["no_folder", "no_server", "not_reached", "refused", "ended", "no_room", "broken", "not_there", "not_written", "guiding", "no_fit"]) verify(Guide.mapsProblem({ problem: p }), p)
         compare(Guide.mapsProblem({ problem: "" }), "")
     }
     function test_wishes() {
@@ -90,6 +95,23 @@ TestCase {
         press(list, "village", "choose"); compare(last(), ["map_choose", "village"])
         press(list, "coast", "load"); compare(last(), ["map_load", "coast"])
         compare(asked.count, 3)
+    }
+    // A map and its search alone have one region: a press is of the one that it is on.
+    function test_a_search_alone() {
+        const list = shows([map("town", "here", { newer: "2027-02-01", chosen: true }), map("town", "stopped", { part: true, percent: 5 })])
+        press(list, "town.search", "load"); compare(last(), ["map_load", { region: "town", part: true }])
+        press(list, "town", "load"); compare(last(), ["map_load", "town"])
+        press(list, "town.search", "remove"); compare(open(list, "town.search"), "keep yes"); compare(open(list, "town"), "load remove")
+        compare(findChild(row(list, "town.search"), "says").text, "Throw away what came?")
+        press(list, "town.search", "yes"); compare(last(), ["map_remove", { region: "town", part: true }])
+        // and as it goes out of the page
+        const model = createTemporaryObject(models, test), pane = createTemporaryObject(panes, test, { model: model })
+        waitForRendering(pane); mouseClick(findChild(pane, "openMaps"))
+        model.calls.filter(c => c[0] === "maps")[0][2](true, { done: true, maps: { maps: [map("town", "offered", { part: true })], problem: "" } })
+        const its = findChild(pane, "mapsPanel").item
+        waitForRendering(its); press(its, "town.search", "load")
+        const load = model.calls[model.calls.length - 1]
+        compare(load[0], "map_load"); compare(load[1], { region: "town", part: true })
     }
     function test_one_at_a_time() {
         const list = shows([map("town", "loading", { percent: 3 }), map("coast", "offered")])

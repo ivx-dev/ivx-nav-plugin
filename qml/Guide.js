@@ -46,16 +46,18 @@ function day(version) {
 function room(mb) { return mb < 1000 ? mb + " MB" : (mb / 1000).toFixed(1) + " GB" }
 // What stands under a map's name
 function mapSays(m) {
-    var of = mapOf(m)
+    var of = mapOf(m) + (m.search ? " · house numbers: " + day(m.search) : "")
     switch (m.is) {
     case "disk": return "On the car's map disk · " + of
     case "here": return m.newer ? "On the car · " + of + " · newer: " + day(m.newer) : "On the car · " + of
     case "loading": return "Loading · " + m.percent + "%"
     case "checking": return "Checking what came"
     case "stopped": return "Stopped at " + m.percent + "%"
-    default: return "Not on the car · " + of
+    default: return m.part ? of : "Not on the car · " + of
     }
 }
+// The search of a region's map alone, as a person knows it: by what it has more
+function partName(name) { return "House numbers for " + name }
 function mapOf(m) { return day(m.version) + " · " + room(m.size_mb) }
 // Why the maps' last wish was not done
 function mapsProblem(m) {
@@ -66,9 +68,10 @@ function mapsProblem(m) {
     case "refused": return "The list of maps is not this car's"
     case "ended": return "The list of maps is out of date"
     case "no_room": return "No room: needs " + room(m.needs_mb) + ", has " + room(m.has_mb)
-    case "broken": return "The map came broken. It was thrown away"
+    case "broken": return m.problem_part ? "What came is broken. It was thrown away" : "The map came broken. It was thrown away"
     case "not_there": return "The server does not have it"
     case "not_written": return "It could not be written"
+    case "no_fit": return "The map that it is for is not on the car"
     case "guiding": return "Not while the map guides"
     default: return ""
     }

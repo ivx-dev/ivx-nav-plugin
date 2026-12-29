@@ -65,6 +65,7 @@ enum NavMapsProblem {           // of what was asked for last
     NAV_MAPS_NOT_THERE = 8      // the server does not have it
     NAV_MAPS_NOT_WRITTEN = 9
     NAV_MAPS_GUIDING = 10       // not while a way is looked at or guided on it
+    NAV_MAPS_NO_FIT = 11        // of a search alone: the map that it is for is not here any more
 }
 
 message NavFix {                            // of the position's provider: here its stand-in
@@ -152,6 +153,8 @@ message NavigationNow { }
 message NavKept { NavPlace place  bool saved }
 message NavPlacesAsk { }
 message NavPlaces { uint32 places  repeated NavKept kept [max_count:24] }
+message NavPlaceAsk { string place [max_size:32] }                  // an id that the state, the results, the kept places or a trip's choices have
+message NavPlaceIs { PluginReason reason  string id [max_size:32]  string name [max_size:48]  string where [max_size:48]  string away [max_size:24] }     // away: from the car; empty: not known
 message NavKeep { bool saved }              // the destination: of the offer, else of what is guided
 message NavMap {
     string region [max_size:32]
@@ -164,6 +167,8 @@ message NavMap {
     bool chosen                             // by a person: where the car is on no map, or on several
     string newer [max_size:24]              // the list has this version of it
     string attribution [max_size:96]
+    bool part                               // not a map: the search and the house numbers alone, for that region's map that is here
+    string search [max_size:24]             // of a map: the search is this version's, loaded alone; empty: the map's own
 }
 message NavMapsAsk { }
 message NavMaps {
@@ -176,11 +181,12 @@ message NavMaps {
     string problem_region [max_size:32]     // of this one; empty: of the list
     uint32 needs_mb
     uint32 has_mb
+    bool problem_part                       // it is of the search alone
 }
 message NavMapsLook { }                     // the list of the server, anew
-message NavMapLoad { string region [max_size:32] }      // or go on with one that was stopped; one at a time
+message NavMapLoad { string region [max_size:32]  bool part }      // or go on with one that was stopped; one at a time
 message NavMapStop { }                      // what came is kept
-message NavMapRemove { string region [max_size:32] }    // of the loaded ones, or what came of a stopped one
+message NavMapRemove { string region [max_size:32]  bool part }    // of the loaded ones, or what came of a stopped one
 message NavMapChoose { string region [max_size:32] }    // empty: none any more
 message NavMapsAnswer { PluginReason reason  NavMaps maps }
 message NavForget { string place [max_size:32]  bool history }      // this one; or all that nobody saved
@@ -228,7 +234,7 @@ message NavTrip {
     NavPhase phase
     NavAble able
     NavGo go
-    string say [max_size:256]               // of the last wish, for some seconds: what is to be said, or asked
+    string say [max_size:384]               // of the last wish, for some seconds: what is to be said, or asked
     repeated NavChoice choices [max_count:3]
     string destination [max_size:64]        // of what is guided; the rest too, and empty where it is not known
     string where [max_size:64]
@@ -277,6 +283,7 @@ interface clientServer   NavigationControl {
     operation Route(in request: NavRouteAsk) returns NavRoutePart               // reads
     operation Drop(in request: NavDrop) returns NavigationAnswer
     operation Places(in request: NavPlacesAsk) returns NavPlaces                // reads
+    operation Place(in request: NavPlaceAsk) returns NavPlaceIs                 // reads
     operation Maps(in request: NavMapsAsk) returns NavMaps                      // reads
     operation MapsLook(in request: NavMapsLook) returns NavMapsAnswer           // these two alone meet the network, and only by a person's word
     operation MapLoad(in request: NavMapLoad) returns NavMapsAnswer

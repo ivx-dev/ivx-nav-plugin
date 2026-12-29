@@ -98,7 +98,7 @@ py_binary(
     srcs = ["regions.py"],
 )
 
-REGIONS = ["town-2026-01-01", "town-2026-02-02", "village-2026-01-01"]
+REGIONS = ["town-2026-01-01", "town-2026-02-02", "village-2026-01-01", "town-search-2026-01-15", "town-search-2026-01-16", "town-search-2026-01-20", "town-search-2026-03-03"]
 
 genrule(
     name = "packages",
@@ -125,5 +125,14 @@ cc_test(
     copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter"],
     data = [":packages", "//apps/NavigationPlugin/main:navigation"],
     tags = ["block-network", "resources:tipc:1"],
+    deps = ["//apps/NavigationPlugin/lib:navigation_lib"],
+)
+
+# Nina's calls on a real bundle, through the process: go PROCESS MAPS OWN LAT LON < CALLS
+cc_binary(
+    name = "go",
+    srcs = ["go.cc"],
+    copts = ["-Wall", "-Wextra", "-Wno-unused-parameter"],
+    data = ["//apps/NavigationPlugin/main:navigation"],
     deps = ["//apps/NavigationPlugin/lib:navigation_lib"],
 )

@@ -62,6 +62,7 @@ QString word(NavMapsProblem p) {
     case NAV_MAPS_BROKEN: return "broken";
     case NAV_MAPS_NOT_THERE: return "not_there";
     case NAV_MAPS_GUIDING: return "guiding";
+    case NAV_MAPS_NO_FIT: return "no_fit";
     default: return "not_written";
     }
 }
@@ -71,10 +72,10 @@ QVariantMap maps(const NavMaps& m) {
         const auto& one = m.map[i];
         all.append(QVariantMap{{"region", QString::fromUtf8(one.region)}, {"name", QString::fromUtf8(one.name)}, {"version", QString::fromUtf8(one.version)},
                                {"is", word(one.is)}, {"size_mb", one.size_mb}, {"percent", one.percent}, {"shown", one.shown}, {"chosen", one.chosen},
-                               {"newer", QString::fromUtf8(one.newer)}, {"attribution", QString::fromUtf8(one.attribution)}});
+                               {"newer", QString::fromUtf8(one.newer)}, {"attribution", QString::fromUtf8(one.attribution)}, {"part", one.part}, {"search", QString::fromUtf8(one.search)}});
     }
     return {{"maps", all}, {"looking", m.looking}, {"listed", m.listed}, {"problem", word(m.problem)}, {"problem_region", QString::fromUtf8(m.problem_region)},
-            {"needs_mb", m.needs_mb}, {"has_mb", m.has_mb}};
+            {"needs_mb", m.needs_mb}, {"has_mb", m.has_mb}, {"problem_part", m.problem_part}};
 }
 
 double apart(double a, double b, double c, double d) {  // metres
@@ -203,10 +204,12 @@ std::optional<QVariantMap> NavigationInView::act(Ref& plugin, const ivx::ViewCal
     if (call.operation == "map_stop") return askedMaps(plugin, NavMapStop{});
     if (call.operation == "map_load") {
         NavMapLoad m{};
+        m.part = call.arguments["part"].toBool();
         if (put(m.region, call.arguments["region"])) return askedMaps(plugin, m);
     }
     if (call.operation == "map_remove") {
         NavMapRemove m{};
+        m.part = call.arguments["part"].toBool();
         if (put(m.region, call.arguments["region"])) return askedMaps(plugin, m);
     }
     if (call.operation == "map_choose") {

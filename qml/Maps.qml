@@ -69,7 +69,7 @@ Rectangle {
         x: 24; y: head.y + head.height + 6
         width: panel.width - 48
         visible: text !== ""
-        text: { const why = panel.maps ? Guide.mapsProblem(panel.maps) : ""; return why && of ? of + ": " + why : why }
+        text: { const why = panel.maps ? Guide.mapsProblem(panel.maps) : ""; return why && of ? (panel.maps.problem_part ? Guide.partName(of) : of) + ": " + why : why }
         color: Theme.heat
         font.pixelSize: 17; font.weight: Font.DemiBold
         wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
@@ -86,8 +86,10 @@ Rectangle {
             id: row
             required property int index
             readonly property var m: panel.rows[index] || ({})
-            readonly property bool asks: panel.removing !== "" && panel.removing === m.region && (m.is === "here" || m.is === "stopped")
-            objectName: "map." + m.region + (m.is === "disk" ? ".disk" : "")
+            readonly property string key: (m.region || "") + (m.part ? ".search" : "")
+            readonly property var which: m.part ? { region: m.region, part: true } : m.region
+            readonly property bool asks: panel.removing !== "" && panel.removing === key && (m.is === "here" || m.is === "stopped")
+            objectName: "map." + key + (m.is === "disk" ? ".disk" : "")
             width: list.width; height: panel.narrow ? 112 : 68
             radius: 18
             color: Theme.card
@@ -102,24 +104,24 @@ Rectangle {
                 x: 18
                 y: panel.narrow ? 8 : (row.height - height) / 2
                 width: (panel.narrow ? row.width : presses.x) - 30
-                Label { width: parent.width; elide: Text.ElideRight; font.pixelSize: 19; font.weight: Font.DemiBold
-                        text: (row.m.name || "") + (row.m.shown ? " · in use" : "") }
+                Label { objectName: "title"; width: parent.width; elide: Text.ElideRight; font.pixelSize: 19; font.weight: Font.DemiBold
+                        text: (row.m.part ? Guide.partName(row.m.name) : row.m.name || "") + (row.m.shown ? " · in use" : "") }
                 Label { objectName: "says"; width: parent.width; elide: Text.ElideRight; color: Theme.tx2; font.pixelSize: 15
-                        text: row.asks ? "Remove it from the car?" : Guide.mapSays(row.m) }
+                        text: row.asks ? row.m.part ? "Throw away what came?" : "Remove it from the car?" : Guide.mapSays(row.m) }
             }
             Row {
                 id: presses
                 anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: panel.narrow ? 8 : 10 }
                 spacing: 8
                 Press { objectName: "load"; visible: !row.asks && (row.m.is === "offered" || row.m.is === "stopped" || (row.m.is === "here" && row.m.newer !== "" && row.m.newer !== undefined))
-                        strong: true; open: !panel.busy; text: row.m.is === "stopped" ? "Go on" : row.m.is === "here" ? "Update" : "Load"
-                        onTapped: panel.asked("map_load", row.m.region) }
+                        strong: true; open: !panel.busy; text: row.m.is === "stopped" ? "Go on" : row.m.is === "here" || row.m.part ? "Update" : "Load"
+                        onTapped: panel.asked("map_load", row.which) }
                 Press { objectName: "stop"; visible: row.m.is === "loading" || row.m.is === "checking"; text: "Stop"; onTapped: panel.asked("map_stop", null) }
                 Press { objectName: "choose"; text: "Use"
                         visible: !row.asks && !row.m.shown && !row.m.chosen && (row.m.is === "here" || row.m.is === "disk")
                         onTapped: panel.asked("map_choose", row.m.region) }
-                Press { objectName: "remove"; visible: !row.asks && (row.m.is === "here" || row.m.is === "stopped"); text: "Remove"; onTapped: panel.removing = row.m.region }
-                Press { objectName: "yes"; visible: row.asks; danger: true; text: "Remove"; onTapped: { panel.removing = ""; panel.asked("map_remove", row.m.region) } }
+                Press { objectName: "remove"; visible: !row.asks && (row.m.is === "here" || row.m.is === "stopped"); text: "Remove"; onTapped: panel.removing = row.key }
+                Press { objectName: "yes"; visible: row.asks; danger: true; text: "Remove"; onTapped: { panel.removing = ""; panel.asked("map_remove", row.which) } }
                 Press { objectName: "keep"; visible: row.asks; text: "Keep"; onTapped: panel.removing = "" }   // where "Remove" was: a second tap there removes nothing
             }
         }

@@ -54,6 +54,11 @@ template <class M> static PluginReason region(const std::string& which) {
     put(m.region, which);
     return ask<NavMapsAnswer>(m).reason;
 }
+template <class M> static PluginReason search(const std::string& which) {      // of its search alone
+    M m{};
+    put(m.region, which), m.part = true;
+    return ask<NavMapsAnswer>(m).reason;
+}
 static void fix(double latitude, double longitude) {
     NavFix m{};
     m.latitude = latitude, m.longitude = longitude, m.accuracy_m = 5, m.lasts_ms = 60000;
@@ -73,7 +78,13 @@ static bool wait(const std::function<bool()>& what, int seconds = 20) {
 static system_navigation_NavMap one(const std::string& which, bool disk = false) {
     const auto m = maps();
     for (size_t i = 0; i < m.map_count; ++i)
-        if (m.map[i].region == which && (m.map[i].is == NAV_MAP_ON_DISK) == disk) return m.map[i];
+        if (m.map[i].region == which && !m.map[i].part && (m.map[i].is == NAV_MAP_ON_DISK) == disk) return m.map[i];
+    return {};
+}
+static system_navigation_NavMap alone(const std::string& which) {      // the row of its search alone
+    const auto m = maps();
+    for (size_t i = 0; i < m.map_count; ++i)
+        if (m.map[i].region == which && m.map[i].part) return m.map[i];
     return {};
 }
 static NavMapIs is(const std::string& which) { return one(which).is; }
@@ -155,10 +166,11 @@ static std::string entry(const std::string& name, std::vector<std::pair<std::str
     return e;
 }
 static int number = 0;
-static std::string list(const std::vector<std::string>& entries, const std::string& until = "2099-01-01", int its = 0, const std::string& hosts = "") {
-    std::string all;
+static std::string list(const std::vector<std::string>& entries, const std::string& until = "2099-01-01", int its = 0, const std::string& hosts = "", const std::vector<std::string>& searches = {}) {
+    std::string all, more;
     for (const auto& e : entries) all += (all.empty() ? "" : ", ") + e;
-    return "{\"schema\": 1, \"number\": " + std::to_string(its ? its : ++number) + ", \"valid_until\": \"" + until + "\", \"hosts\": [" + hosts + "], \"maps\": [" + all + "]}";
+    for (const auto& e : searches) more += (more.empty() ? ", \"searches\": [" : ", ") + e;
+    return "{\"schema\": 1, \"number\": " + std::to_string(its ? its : ++number) + ", \"valid_until\": \"" + until + "\", \"hosts\": [" + hosts + "], \"maps\": [" + all + "]" + more + (more.empty() ? "" : "]") + "}";
 }
 static void offer(const std::string& json, const std::string& key = "OURS", const std::string& type = "ivx-maps", const std::string& name = "maps-20260101") {
     server->file("/maps.mender", key + "\n" + type + "\n" + name + "\n" + json);
@@ -191,6 +203,11 @@ static std::string inside() {                          // what is in the plugin'
     for (const auto& f : fs::directory_iterator(own)) if (f.path().filename().string()[0] != '.') names.push_back(f.path().filename());
     std::sort(names.begin(), names.end());
     for (const auto& n : names) all += (all.empty() ? "" : " ") + n;
+    return all;
+}
+static std::string searches() {                        // the searches alone, which an older plugin does not see
+    std::string all;
+    for (const auto& f : fs::directory_iterator(own)) if (f.path().filename().string().rfind(".search-", 0) == 0) all += f.path().filename().string();
     return all;
 }
 static std::string found(const char* what) {
@@ -412,6 +429,64 @@ esac
     CHECK(region<NavMapRemove>("town") == PLUGIN_NO_SUCH && fs::exists(tmp + "/disk/town/version") && is("town") == NAV_MAP_OFFERED);          // and the list has a newer one
     CHECK(region<NavMapChoose>("village") == PLUGIN_OK && one("village").shown && region<NavMapRemove>("village") == PLUGIN_OK && one("town", true).shown && inside() == "");
     std::puts("PASS MP-10 one is removed and another taken; a disk's map is on the car, comes before ours, and is not removed");
+
+    // ---- The search alone, for a map that is there: here the disk's, of 2025-01-01.
+    for (const char* v : {"2026-01-15", "2026-01-16", "2026-01-20", "2026-03-03"}) its.file("/town-search-" + std::string(v) + ".ivxmap", text(packages + "/town-search-" + v + ".ivxmap"));
+    const auto offers = [&](const std::string& e) { offer(list({}, "2099-01-01", 0, "", {e})); return look(); };
+    const std::string newer = "town-search-2026-01-20", its20 = "/" + newer + ".ivxmap", sound20 = text(packages + its20);
+    CHECK(offers(entry("town-search-2026-03-03")) == NAV_MAPS_NO_PROBLEM && alone("town").is == NAV_MAP_UNKNOWN);      // for a map that is not here
+    from = its.count();
+    CHECK(search<NavMapLoad>("town") == PLUGIN_OK && maps().problem == NAV_MAPS_NO_FIT && maps().problem_part && its.count() == from);
+    const auto as = [&] { return searches() == "" && !fs::exists(own + "/.loading") && found("old lib") == "Old Library" && !one("town", true).search[0] && one("town", true).shown; };
+    const auto thrown = [&] { CHECK(search<NavMapLoad>("town") == PLUGIN_OK); return wait([] { return idle(NAV_MAPS_BROKEN) && maps().problem_part && std::string(maps().problem_region) == "town"; }) && as(); };
+    CHECK(offers(entry("town-search-2026-01-16")) == NAV_MAPS_NO_PROBLEM && alone("town").is == NAV_MAP_OFFERED && thrown());      // whole by its sums, and no index
+    CHECK(offers(entry(newer, {{"version", "\"2026-01-21\""}})) == NAV_MAPS_NO_PROBLEM && thrown());                              // of another day than the list says
+    std::string other = entry(newer);
+    other.replace(other.find("2026-01-01\""), 10, "2026-01-02");
+    CHECK(offers(other) == NAV_MAPS_NO_PROBLEM && thrown());                                                                      // for other maps than the list says
+    CHECK(offers(entry(newer)) == NAV_MAPS_NO_PROBLEM && alone("town").is == NAV_MAP_OFFERED && std::string(alone("town").version) == "2026-01-20" && alone("town").size_mb == 1 && as());
+    std::string wrong = sound20;
+    wrong[wrong.size() / 2] = char(wrong[wrong.size() / 2] ^ 1);
+    its.file(its20, wrong);
+    CHECK(thrown());
+    its.file(its20, sound20);
+    its.up = false;                                                          // the server is gone meanwhile; stopped, and what came of it thrown away
+    CHECK(search<NavMapLoad>("town") == PLUGIN_OK && wait([] { return maps().problem == NAV_MAPS_NOT_REACHED; }) && alone("town").is == NAV_MAP_LOADING && one("town", true).is == NAV_MAP_ON_DISK);
+    CHECK(ask<NavMapsAnswer>(NavMapStop{}).reason == PLUGIN_OK && wait([] { return alone("town").is == NAV_MAP_STOPPED; }) && region<NavMapRemove>("town") == PLUGIN_NO_SUCH);
+    CHECK(search<NavMapRemove>("town") == PLUGIN_OK && as() && alone("town").is == NAV_MAP_OFFERED);
+    its.up = true;
+    std::puts("PASS MP-13 a search alone: offered only for a map that is here; a broken one, one that is no index, of another day or for other maps is thrown away, and the search stays");
+
+    CHECK(search<NavMapLoad>("town") == PLUGIN_OK && wait([] { return std::string(one("town", true).search) == "2026-01-20"; }));
+    CHECK(searches() == ".search-town-2026-01-20" && inside() == "" && found("old lib") == "Newer Library" && alone("town").is == NAV_MAP_UNKNOWN && maps().problem == NAV_MAPS_NO_PROBLEM);
+    CHECK(std::string(one("town", true).version) == "2025-01-01" && one("town", true).shown && std::string(now().maps) == tmp + "/disk/current" && !fs::exists(own + "/.loading"));     // the map is the one that it was
+    CHECK(search<NavMapRemove>("town") == PLUGIN_NO_SUCH && offers(entry("town-search-2026-01-15")) == NAV_MAPS_NO_PROBLEM && alone("town").is == NAV_MAP_UNKNOWN);       // an older one
+    end(), run(program.c_str(), tmp + "/disk/current", own), fix(59.9110, 10.7300);
+    CHECK(found("old lib") == "Newer Library");
+    offer(list({entry("town-2026-01-01")}));                                 // a map that it fits too, then a newer one, which has a search of its own
+    CHECK(look() == NAV_MAPS_NO_PROBLEM);
+    load("town");
+    CHECK(wait([] { return is("town") == NAV_MAP_HERE; }) && region<NavMapChoose>("town") == PLUGIN_OK && one("town").shown && std::string(one("town").search) == "2026-01-20" && found("old lib") == "Newer Library");
+    its.set("/town-2026-02-02.ivxmap", {});
+    offer(list({entry("town-2026-02-02")}));
+    CHECK(look() == NAV_MAPS_NO_PROBLEM);
+    load("town");
+    CHECK(wait([] { return std::string(one("town").version) == "2026-02-02" && one("town").shown; }) && !one("town").search[0] && found("old lib") == "Old Library");
+    CHECK(searches() == ".search-town-2026-01-20" && region<NavMapRemove>("town") == PLUGIN_OK && one("town", true).shown && found("old lib") == "Newer Library");         // the disk's has it still
+    end(), run(program.c_str(), "/nowhere", own), fix(59.9110, 10.7300);     // the disk is away for once: nothing goes by itself
+    CHECK(searches() == ".search-town-2026-01-20" && one("town", true).is == NAV_MAP_UNKNOWN);
+    offer(list({entry("town-2026-01-01")}));
+    CHECK(look() == NAV_MAPS_NO_PROBLEM);
+    load("town");
+    CHECK(wait([] { return is("town") == NAV_MAP_HERE; }) && found("old lib") == "Newer Library");
+    CHECK(region<NavMapRemove>("town") == PLUGIN_OK && searches() == "" && inside() == "");
+    offer(list({entry("town-2026-01-01")}, "2099-01-01", 0, "", {entry("town-search-2026-01-15")}));
+    CHECK(look() == NAV_MAPS_NO_PROBLEM);
+    load("town");
+    CHECK(wait([] { return is("town") == NAV_MAP_HERE; }) && search<NavMapLoad>("town") == PLUGIN_OK && wait([] { return std::string(one("town").search) == "2026-01-15"; }) && found("old lib") == "New Library");
+    CHECK(offers(entry(newer)) == NAV_MAPS_NO_PROBLEM && search<NavMapLoad>("town") == PLUGIN_OK && wait([] { return std::string(one("town").search) == "2026-01-20"; }));       // a newer one takes its place
+    CHECK(searches() == ".search-town-2026-01-20" && found("old lib") == "Newer Library" && region<NavMapRemove>("town") == PLUGIN_OK && searches() == "" && inside() == "");
+    std::puts("PASS MP-14 it is used with the maps that it fits, over a new start, and not with a newer one; the map stays as it was; it is removed with the last that it fits");
     end();
 
     const std::string log = text(tmp + "/log");
@@ -430,7 +505,7 @@ esac
         return true;
     };
     CHECK(has(0, {a + "failed: ended", a + "begun"}));
-    CHECK(std::count(lines.begin(), lines.end(), a + "waits and tries again: not_reached") >= 1 && std::count(lines.begin(), lines.end(), a + "done") == 1);
+    CHECK(std::count(lines.begin(), lines.end(), a + "waits and tries again: not_reached") >= 1 && std::count(lines.begin(), lines.end(), a + "done") == 4);
     const auto at = [&](const std::string& line, size_t from = 0) { return size_t(std::find(lines.begin() + long(std::min(from, lines.size())), lines.end(), line) - lines.begin()); };
     CHECK(has(at(a + "done"), {a + "done", b + "begun", b + "done", c + "begun", c + "failed: broken"}));
     for (const char* why : {"broken", "no_room", "not_there", "refused"}) CHECK(at(c + "failed: " + why) < lines.size());
@@ -438,7 +513,9 @@ esac
     CHECK(has(stopped, {c + "stopped", c + "goes on", c + "done"}));
     // The older one goes when the newer is there; then what the person removes. Their size is that on the car.
     const auto removed = [&](const std::string& start) { return std::count_if(lines.begin(), lines.end(), [&](const auto& l) { return l.rfind(start, 0) == 0 && l.size() > 11 && l.substr(l.size() - 11) == "MB: removed"; }); };
-    CHECK(removed("map town 2026-01-01, ") == 1 && removed("map town 2026-02-02, ") == 1 && removed("map village 2026-01-01, ") == 1);
+    CHECK(removed("map town 2026-01-01, ") == 4 && removed("map town 2026-02-02, ") == 2 && removed("map village 2026-01-01, ") == 1);
+    for (const char* its : {"search town 2026-03-03, 1 MB: failed: no_fit", "search town 2026-01-16, 1 MB: failed: broken", "search town 2026-01-20, 1 MB: done", "search town 2026-01-20, 1 MB: removed"})
+        CHECK(log.find(std::string("[#navigation_plugin] ") + its) != std::string::npos);
     for (const char* never : {"127.0.0.1", "192.0.2.", "http", ".ivxmap"}) CHECK(log.find(never) == std::string::npos);
     std::puts("PASS MP-12 a map that is loaded: begun, done, failed and why, removed, by its region and size, and no address");
     std::fflush(stdout);

@@ -17,6 +17,7 @@ struct Search {
 };
 // Opens nothing before the first question; without the file it finds nothing.
 std::unique_ptr<Search> bundleSearch(const std::string& maps);
+bool searchable(const std::string& maps);                            // it has such an index, which this can read
 std::string fold(const std::string& text);                           // small, without accents: "Bäckerstraße", "backerstrasse"
 double slips(const std::string& typed, const std::string& word);     // letters wrong, missing, too many or swapped; those not typed yet count little
 

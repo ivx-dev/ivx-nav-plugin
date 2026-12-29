@@ -18,6 +18,7 @@ service NavigationControl {
     rpc Route(NavRouteAsk) returns (NavRoutePart) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc Drop(NavDrop) returns (NavigationAnswer);
     rpc Places(NavPlacesAsk) returns (NavPlaces) { option idempotency_level = NO_SIDE_EFFECTS; }
+    rpc Place(NavPlaceAsk) returns (NavPlaceIs) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc Maps(NavMapsAsk) returns (NavMaps) { option idempotency_level = NO_SIDE_EFFECTS; }
     rpc MapsLook(NavMapsLook) returns (NavMapsAnswer);
     rpc MapLoad(NavMapLoad) returns (NavMapsAnswer);

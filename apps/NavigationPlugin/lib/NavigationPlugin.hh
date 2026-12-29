@@ -52,6 +52,8 @@ using NavDrop = system_navigation_NavDrop;
 using NavigationAnswer = system_navigation_NavigationAnswer;
 using NavPlacesAsk = system_navigation_NavPlacesAsk;
 using NavPlaces = system_navigation_NavPlaces;
+using NavPlaceAsk = system_navigation_NavPlaceAsk;
+using NavPlaceIs = system_navigation_NavPlaceIs;
 using NavMapsAsk = system_navigation_NavMapsAsk;
 using NavMaps = system_navigation_NavMaps;
 using NavMapsLook = system_navigation_NavMapsLook;
@@ -220,6 +222,9 @@ public:
                                             NavigationPluginState& s);
 
     NavPlaces handle_call(const NavPlacesAsk& req,
+                                            NavigationPluginState& s);
+
+    NavPlaceIs handle_call(const NavPlaceAsk& req,
                                             NavigationPluginState& s);
 
     NavMaps handle_call(const NavMapsAsk& req,

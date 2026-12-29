@@ -623,16 +623,14 @@ constexpr const char* NoPosition = "It isn't known where the car is right now, s
 
 uint32_t mb(uint64_t bytes) { return uint32_t(std::min<uint64_t>((bytes + (1u << 20) - 1) >> 20, UINT32_MAX)); }
 
-// The ways and the search of the map in this folder, in place of those of another.
-void openMap(NavigationPlugin& node, NavigationPluginState& s, const std::string& path) {
-    s.mapPath = path;
-    s.version.clear(), s.maps.clear();
-    std::getline(std::ifstream(path + "/version"), s.version);
-    if (std::ifstream(path + "/tiles.pmtiles") && path.size() < sizeof NavigationState{}.maps) s.maps = path;
+// The search of the map that is open: one that was loaded alone, where it fits, else the map's own.
+void openSearch(NavigationPlugin& node, NavigationPluginState& s) {
+    const auto map = std::find_if(s.mapsHere.begin(), s.mapsHere.end(), [&](const auto& m) { return m.path == s.mapPath; });
+    const auto* alone = map == s.mapsHere.end() ? nullptr : Maps::searchFor(s.searchesHere, *map);
+    const std::string path = alone ? alone->path : s.mapPath;
+    if (s.finder && path == s.searchPath) return;
+    s.searchPath = path;
     using Found = std::vector<system_navigation_NavPlace>;
-    s.planner = std::make_unique<Worker<NavigationPluginState::Trip, Planned>>(
-        [router = std::shared_ptr(valhallaRouter(path))](const auto& trip, const auto& given_up) { return router->plan(trip.from, trip.heading, trip.to, given_up); },
-        [&node] { rt::post_info(node, "planned"); });
     s.searcher = std::make_unique<Worker<Wanted, Found>>(
         [search = std::shared_ptr(bundleSearch(path))](const auto& wanted, const auto& given_up) { return search->find(wanted, given_up); },
         [&node] { rt::post_info(node, "searched"); });
@@ -640,8 +638,21 @@ void openMap(NavigationPlugin& node, NavigationPluginState& s, const std::string
         [finder = std::shared_ptr(bundleFinder(path))](const auto& wish, const auto& given_up) { return finder->where(wish, given_up); },
         [&node] { rt::post_info(node, "wished"); });
     if (s.wish.searching) wish(s, NAV_GO_OVERTAKEN, "The map was changed meanwhile. Ask again.");
-    if (s.planning) s.planner->ask(s.ticket, {s.at, s.speed >= Driving ? s.heading : -1, s.asked});  // what was asked of the one before
     if (s.query && !s.found) s.searcher->ask(s.query, {s.searched, valid(s) ? std::optional(s.at) : std::nullopt});
+}
+
+// The ways and the search of the map in this folder, in place of those of another.
+void openMap(NavigationPlugin& node, NavigationPluginState& s, const std::string& path) {
+    s.mapPath = path;
+    s.version.clear(), s.maps.clear();
+    std::getline(std::ifstream(path + "/version"), s.version);
+    if (std::ifstream(path + "/tiles.pmtiles") && path.size() < sizeof NavigationState{}.maps) s.maps = path;
+    s.planner = std::make_unique<Worker<NavigationPluginState::Trip, Planned>>(
+        [router = std::shared_ptr(valhallaRouter(path))](const auto& trip, const auto& given_up) { return router->plan(trip.from, trip.heading, trip.to, given_up); },
+        [&node] { rt::post_info(node, "planned"); });
+    if (s.planning) s.planner->ask(s.ticket, {s.at, s.speed >= Driving ? s.heading : -1, s.asked});  // what was asked of the one before
+    s.searchPath.clear();
+    openSearch(node, s);
 }
 
 bool onMap(const NavigationPluginState& s) { return s.guiding || s.planning || s.preview.number; }  // a way is looked at or driven on it
@@ -668,14 +679,15 @@ bool chooseMap(NavigationPlugin& node, NavigationPluginState& s) {
 
 // Something of them is another: seen again, and an older one of the same region goes, once nobody is on it.
 void seeMaps(NavigationPlugin& node, NavigationPluginState& s) {
-    s.mapsHere = s.store->here();
+    s.mapsHere = s.store->here(), s.searchesHere = s.store->searches();
     chooseMap(node, s);
+    openSearch(node, s);
     const auto chosen = s.store->chosen();
     for (const auto& old : s.mapsHere) {
         if (old.disk || old.path == s.mapPath) continue;
         const bool newer = std::any_of(s.mapsHere.begin(), s.mapsHere.end(), [&](const auto& m) { return !m.disk && m.region == old.region && m.version > old.version; });
         if (!newer || !s.store->remove(old)) continue;
-        s.mapsHere = s.store->here();
+        s.mapsHere = s.store->here(), s.searchesHere = s.store->searches();
         break;  // one at a time: the list is another now, and the store's word brings us here again
     }
     ++s.mapsChange;
@@ -687,7 +699,7 @@ NavMaps mapsNow(const NavigationPluginState& s) {
     if (!s.store) return m;
     const auto now = s.store->now();
     const auto chosen = s.store->chosen();
-    const auto& load = now.loading;
+    const auto load = now.loading && !now.loading->part ? now.loading : std::nullopt, alone = now.loading && now.loading->part ? now.loading : std::nullopt;
     const auto add = [&](const std::string& region, const std::string& version) -> system_navigation_NavMap* {
         if (m.map_count == std::size(m.map)) return nullptr;
         auto& one = m.map[m.map_count++];
@@ -700,7 +712,7 @@ NavMaps mapsNow(const NavigationPluginState& s) {
         put(one.attribution, offer && !offer->attribution.empty() ? offer->attribution : "© OpenMapTiles © OpenStreetMap contributors");
         return &one;
     };
-    const auto loads = [&](system_navigation_NavMap& one) {
+    const auto loads = [](system_navigation_NavMap& one, const std::optional<Maps::Loading>& load) {
         one.is = load->checking ? NAV_MAP_CHECKING : load->going ? NAV_MAP_LOADING : NAV_MAP_STOPPED;
         one.percent = uint32_t(std::min<uint64_t>(100, load->size ? load->taken * 100 / load->size : 0));
     };
@@ -712,20 +724,32 @@ NavMaps mapsNow(const NavigationPluginState& s) {
         one->size_mb = mb(here.size);
         one->shown = here.path == s.mapPath;
         one->chosen = here.path == chosen;
+        if (const auto* its = Maps::searchFor(s.searchesHere, here)) put(one->search, its->version);
         const auto* offer = now.index.find(here.region);
         if (offer && offer->version > here.version) put(one->newer, offer->version);
         if (here.disk) continue;
         own.push_back(here.region);
-        if (load && load->region == here.region) loads(*one), put(one->newer, load->version);
+        if (load && load->region == here.region) loads(*one, load), put(one->newer, load->version);
     }
     const auto has = [&](const std::string& region) { return std::find(own.begin(), own.end(), region) != own.end(); };
     if (load && !has(load->region))
-        if (auto* one = add(load->region, load->version)) loads(*one), one->size_mb = mb(load->size);
+        if (auto* one = add(load->region, load->version)) loads(*one, load), one->size_mb = mb(load->size);
     for (const auto& offer : now.index.maps) {
         if (has(offer.region) || (load && load->region == offer.region)) continue;
         if (std::any_of(s.mapsHere.begin(), s.mapsHere.end(), [&](const auto& here) { return here.region == offer.region && here.version >= offer.version; })) continue;
         if (auto* one = add(offer.region, offer.version)) one->is = NAV_MAP_OFFERED, one->size_mb = mb(offer.size);
     }
+    // A search alone: only for a map that is here, and only a newer one than that has.
+    for (const auto& offer : now.index.searches) {
+        if (alone && alone->region == offer.region) continue;
+        const bool wanted = std::any_of(s.mapsHere.begin(), s.mapsHere.end(), [&](const auto& here) {
+            const auto* its = Maps::searchFor(s.searchesHere, here);
+            return SearchHere{offer.region, offer.version, "", offer.fits, 0}.fit(here) && offer.version > (its ? its->version : here.version);
+        });
+        if (auto* one = wanted ? add(offer.region, offer.version) : nullptr) one->part = true, one->is = NAV_MAP_OFFERED, one->size_mb = mb(offer.size);
+    }
+    if (alone)
+        if (auto* one = add(alone->region, alone->version)) one->part = true, loads(*one, alone), one->size_mb = mb(alone->size);
     m.looking = now.looking;
     m.listed = now.index.number > 0;
     put(m.list_until, now.index.valid_until);
@@ -741,9 +765,10 @@ NavMaps mapsNow(const NavigationPluginState& s) {
         case Maps::Why::NotThere: m.problem = NAV_MAPS_NOT_THERE; break;
         case Maps::Why::NotWritten: m.problem = NAV_MAPS_NOT_WRITTEN; break;
         case Maps::Why::Guiding: m.problem = NAV_MAPS_GUIDING; break;
+        case Maps::Why::NoFit: m.problem = NAV_MAPS_NO_FIT; break;
     }
     if (!now.folder && !m.problem) m.problem = NAV_MAPS_NO_FOLDER;
-    put(m.problem_region, now.region);
+    put(m.problem_region, now.region), m.problem_part = now.part;
     m.needs_mb = mb(now.needs), m.has_mb = uint32_t(std::min<uint64_t>(now.has >> 20, UINT32_MAX));
     return m;
 }
@@ -779,9 +804,10 @@ void NavigationPlugin::init(NavigationPluginState& s) {
         places.trust = params.str("maps_trust", places.trust);
         places.tool = params.str("maps_tool", places.tool);
         places.free = uint64_t(params.u32("maps_free_mb", 1024)) << 20;
+        places.reads = searchable;
         places.again = int(std::clamp(params.u32("maps_again_ms", 5000), 10u, 60000u));
         s.store = std::make_unique<Maps>(places, [this] { rt::post_info(*this, "maps"); }, [this](bool well, const std::string& line) { well ? log().info(line) : log().warn(line); });
-        s.mapsHere = s.store->here();
+        s.mapsHere = s.store->here(), s.searchesHere = s.store->searches();
         if (!chooseMap(*this, s)) openMap(*this, s, s.disk);
     }
     const auto set = [](const char* name) { const char* value = std::getenv(name); return std::string(value ? value : ""); };
@@ -792,7 +818,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             signals(), [this](const std::string& words) { log().info(words.c_str()); });  // of the connection, never a value
         rt::post_info(*this, "car");
     }
-    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.0", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.1", ivx::plugin::Model};
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
 }
@@ -956,6 +982,24 @@ NavPlaces NavigationPlugin::handle_call(const NavPlacesAsk&, NavigationPluginSta
     return m;
 }
 
+// What stands behind an id that somebody has of this state: its name, its town and how far it is, and nothing more.
+NavPlaceIs NavigationPlugin::handle_call(const NavPlaceAsk& m, NavigationPluginState& s) {
+    NavPlaceIs is{};
+    is.reason = PLUGIN_NO_SUCH;
+    const system_navigation_NavPlace* at = nullptr;
+    const auto look = [&](const system_navigation_NavPlace& p) { if (!at && m.place[0] && !std::strcmp(p.id, m.place)) at = &p; };
+    if (s.preview.number) look(s.preview.to);
+    if (s.guiding || s.arrived) look(s.route.to);
+    for (const auto& p : s.results) look(p);
+    for (const auto& c : s.wish.choices) look(c.place);
+    if (const auto* kept = s.places->find(m.place)) look(kept->place);
+    if (!at) return is;
+    is.reason = PLUGIN_OK;
+    put(is.id, at->id), put(is.name, at->name), put(is.where, at->where);
+    if (valid(s)) put(is.away, distance(length(s.at, {at->latitude, at->longitude})));
+    return is;
+}
+
 NavMaps NavigationPlugin::handle_call(const NavMapsAsk&, NavigationPluginState& s) { return mapsNow(s); }
 
 NavMapsAnswer NavigationPlugin::handle_call(const NavMapsLook&, NavigationPluginState& s) {
@@ -963,7 +1007,7 @@ NavMapsAnswer NavigationPlugin::handle_call(const NavMapsLook&, NavigationPlugin
 }
 
 NavMapsAnswer NavigationPlugin::handle_call(const NavMapLoad& m, NavigationPluginState& s) {
-    return mapsAnswer(s.store && s.store->load(m.region) ? PLUGIN_OK : PLUGIN_REFUSED, *this, s);
+    return mapsAnswer(s.store && s.store->load(m.region, m.part) ? PLUGIN_OK : PLUGIN_REFUSED, *this, s);
 }
 
 NavMapsAnswer NavigationPlugin::handle_call(const NavMapStop&, NavigationPluginState& s) {
@@ -972,7 +1016,8 @@ NavMapsAnswer NavigationPlugin::handle_call(const NavMapStop&, NavigationPluginS
 
 NavMapsAnswer NavigationPlugin::handle_call(const NavMapRemove& m, NavigationPluginState& s) {
     if (!s.store) return mapsAnswer(PLUGIN_REFUSED, *this, s);
-    if (s.store->drop(m.region)) return mapsAnswer(PLUGIN_OK, *this, s);     // first what came of a part, and the map itself at the next word
+    if (s.store->drop(m.region, m.part)) return mapsAnswer(PLUGIN_OK, *this, s);     // first what came of a part, and the map itself at the next word
+    if (m.part) return mapsAnswer(PLUGIN_NO_SUCH, *this, s);                 // one that is here goes with its map
     const auto one = std::find_if(s.mapsHere.begin(), s.mapsHere.end(), [&](const auto& map) { return !map.disk && map.region == m.region; });
     if (one == s.mapsHere.end()) return mapsAnswer(PLUGIN_NO_SUCH, *this, s);
     if (onMap(s) && one->path == s.mapPath) {
