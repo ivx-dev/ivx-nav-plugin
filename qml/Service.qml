@@ -53,6 +53,26 @@ QtObject {
     }
     property Timer againPlaces: Timer { interval: 1000; onTriggered: service.fetchPlaces() }
 
+    // The maps of this car are read while their panel is open, once for each change of them.
+    property bool mapsOpen: false
+    property var maps: null
+    readonly property int mapsChange: mapsOpen && model.available ? model.state.maps_change || -1 : -1
+    property int mapsHave: -1
+    onMapsChangeChanged: fetchMaps()
+    function fetchMaps() {
+        if (mapsChange === mapsHave) return
+        mapsHave = mapsChange
+        if (mapsChange < 0) return
+        const number = mapsChange
+        if (!model.call("maps", {}, (came, reply) => {
+            if (service.mapsChange !== number) return
+            if (came && reply.maps) service.maps = reply.maps
+            else { service.mapsHave = -1; service.againMaps.restart() }
+        })) { mapsHave = -1; againMaps.restart() }
+    }
+    property Timer againMaps: Timer { interval: 1000; onTriggered: service.fetchMaps() }
+    function askMaps(what, region) { model.call(what, region ? { region: region } : {}, (came, reply) => { if (came && reply.maps) service.maps = reply.maps }) }
+
     // Of what is typed only the newest is asked for, one at a time.
     // The presenter back from a crash knows of no search: the last one is asked anew.
     property string last: ""
@@ -61,6 +81,7 @@ QtObject {
     property bool asking: false
     property var next: null
     function ask(what, value) {
+        if (what.startsWith("map")) return askMaps(what, value)
         if (what !== "search") return void model.call(what, what === "preview" ? { place: value } : what === "start" ? { number: value }
                                                               : what === "keep" ? { saved: value } : what === "forget" ? (value ? { place: value } : { history: true }) : {})
         last = value || ""

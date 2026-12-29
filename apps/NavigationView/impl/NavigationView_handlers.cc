@@ -39,6 +39,44 @@ QString word(NavPhase p) {
 }
 QString word(NavFixState f) { return f == NAV_FIX_VALID ? "valid" : f == NAV_FIX_EXPIRED ? "expired" : "none"; }
 
+QString word(NavMapIs is) {  // qml/Maps.qml
+    switch (is) {
+    case NAV_MAP_OFFERED: return "offered";
+    case NAV_MAP_HERE: return "here";
+    case NAV_MAP_ON_DISK: return "disk";
+    case NAV_MAP_LOADING: return "loading";
+    case NAV_MAP_CHECKING: return "checking";
+    case NAV_MAP_STOPPED: return "stopped";
+    default: return {};
+    }
+}
+QString word(NavMapsProblem p) {
+    switch (p) {
+    case NAV_MAPS_NO_PROBLEM: return {};
+    case NAV_MAPS_NO_FOLDER: return "no_folder";
+    case NAV_MAPS_NO_SERVER: return "no_server";
+    case NAV_MAPS_NOT_REACHED: return "not_reached";
+    case NAV_MAPS_REFUSED: return "refused";
+    case NAV_MAPS_ENDED: return "ended";
+    case NAV_MAPS_NO_ROOM: return "no_room";
+    case NAV_MAPS_BROKEN: return "broken";
+    case NAV_MAPS_NOT_THERE: return "not_there";
+    case NAV_MAPS_GUIDING: return "guiding";
+    default: return "not_written";
+    }
+}
+QVariantMap maps(const NavMaps& m) {
+    QVariantList all;
+    for (size_t i = 0; i < m.map_count; ++i) {
+        const auto& one = m.map[i];
+        all.append(QVariantMap{{"region", QString::fromUtf8(one.region)}, {"name", QString::fromUtf8(one.name)}, {"version", QString::fromUtf8(one.version)},
+                               {"is", word(one.is)}, {"size_mb", one.size_mb}, {"percent", one.percent}, {"shown", one.shown}, {"chosen", one.chosen},
+                               {"newer", QString::fromUtf8(one.newer)}, {"attribution", QString::fromUtf8(one.attribution)}});
+    }
+    return {{"maps", all}, {"looking", m.looking}, {"listed", m.listed}, {"problem", word(m.problem)}, {"problem_region", QString::fromUtf8(m.problem_region)},
+            {"needs_mb", m.needs_mb}, {"has_mb", m.has_mb}};
+}
+
 double apart(double a, double b, double c, double d) {  // metres
     constexpr double Earth = 6371000, Rad = M_PI / 180;
     const double s = std::sin((c - a) * Rad / 2), t = std::sin((d - b) * Rad / 2);
@@ -88,6 +126,12 @@ template <class M> std::optional<QVariantMap> asked(NavigationInView::Ref& plugi
     return QVariantMap{{"done", r.reply.reason == system_ivx_plugin::PLUGIN_OK}};
 }
 
+template <class M> std::optional<QVariantMap> askedMaps(NavigationInView::Ref& plugin, const M& m) {
+    const auto r = rt::call<NavMapsAnswer>(plugin, m, 0, 2000);
+    if (r.tag != rt::CallTag::Reply) return std::nullopt;
+    return QVariantMap{{"done", r.reply.reason == system_ivx_plugin::PLUGIN_OK}, {"maps", maps(r.reply.maps)}};
+}
+
 }  // namespace
 
 std::optional<NavigationState> NavigationInView::read(Ref& plugin) {
@@ -100,7 +144,7 @@ QVariantMap NavigationInView::map(const State& s) {
     QVariantMap m{{"phase", word(s.phase)}, {"fix", word(s.fix)}, {"planning", s.planning}, {"found", s.found}, {"simulated", s.simulated},
                   {"preview", s.phase == NAV_PREVIEW ? s.preview : 0}, {"way", s.phase == NAV_BROWSING ? 0 : s.preview},
                   {"destination", QString::fromUtf8(s.destination_name)}, {"maps", s.maps[0] != 0},
-                  {"places", s.places}, {"kept", QString::fromUtf8(s.kept)}, {"saved", s.saved}};
+                  {"places", s.places}, {"maps_change", s.maps_change}, {"kept", QString::fromUtf8(s.kept)}, {"saved", s.saved}};
     const bool somewhere = s.fix == NAV_FIX_VALID || s.fix == NAV_FIX_EXPIRED;
     if (somewhere) {
         m["latitude"] = s.latitude;
@@ -149,6 +193,25 @@ std::optional<QVariantMap> NavigationInView::act(Ref& plugin, const ivx::ViewCal
                                    {"latitude", k.place.latitude}, {"longitude", k.place.longitude}, {"saved", k.saved}});
         }
         return QVariantMap{{"done", true}, {"places", all}};
+    }
+    if (call.operation == "maps") {
+        const auto r = rt::call<NavMaps>(plugin, NavMapsAsk{}, 0, 1000);
+        if (r.tag != rt::CallTag::Reply) return std::nullopt;
+        return QVariantMap{{"done", true}, {"maps", maps(r.reply)}};
+    }
+    if (call.operation == "maps_look") return askedMaps(plugin, NavMapsLook{});
+    if (call.operation == "map_stop") return askedMaps(plugin, NavMapStop{});
+    if (call.operation == "map_load") {
+        NavMapLoad m{};
+        if (put(m.region, call.arguments["region"])) return askedMaps(plugin, m);
+    }
+    if (call.operation == "map_remove") {
+        NavMapRemove m{};
+        if (put(m.region, call.arguments["region"])) return askedMaps(plugin, m);
+    }
+    if (call.operation == "map_choose") {
+        NavMapChoose m{};
+        if (put(m.region, call.arguments["region"])) return askedMaps(plugin, m);
     }
     if (call.operation == "drop") return asked(plugin, NavDrop{}, tell);
     if (call.operation == "keep") {

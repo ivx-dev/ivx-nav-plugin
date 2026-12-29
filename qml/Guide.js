@@ -38,5 +38,40 @@ function urgent(u) {
 }
 // Hmi.driveView: street level for a turn just ahead, wider for a long first leg.
 function zoomFor(step) { return !step || !known(step.in_m) ? 15 : step.in_m < 805 ? 17 : step.in_m < 4828 ? 16 : 15 }
+// A map's data is of a day: "2026-12-24" as it is said
+function day(version) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(version || "")
+    return m && +m[2] >= 1 && +m[2] <= 12 ? +m[3] + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m[2] - 1] + " " + m[1] : version || ""
+}
+function room(mb) { return mb < 1000 ? mb + " MB" : (mb / 1000).toFixed(1) + " GB" }
+// What stands under a map's name
+function mapSays(m) {
+    var of = mapOf(m)
+    switch (m.is) {
+    case "disk": return "On the car's map disk · " + of
+    case "here": return m.newer ? "On the car · " + of + " · newer: " + day(m.newer) : "On the car · " + of
+    case "loading": return "Loading · " + m.percent + "%"
+    case "checking": return "Checking what came"
+    case "stopped": return "Stopped at " + m.percent + "%"
+    default: return "Not on the car · " + of
+    }
+}
+function mapOf(m) { return day(m.version) + " · " + room(m.size_mb) }
+// Why the maps' last wish was not done
+function mapsProblem(m) {
+    switch (m.problem) {
+    case "no_folder": return "The car's software must be updated first"
+    case "no_server": return "This car has no address for maps"
+    case "not_reached": return "The map server is not reached"
+    case "refused": return "The list of maps is not this car's"
+    case "ended": return "The list of maps is out of date"
+    case "no_room": return "No room: needs " + room(m.needs_mb) + ", has " + room(m.has_mb)
+    case "broken": return "The map came broken. It was thrown away"
+    case "not_there": return "The server does not have it"
+    case "not_written": return "It could not be written"
+    case "guiding": return "Not while the map guides"
+    default: return ""
+    }
+}
 // Why a route was not made, in Godwit's words
 function problem(p) { return p === "no_route" ? "No route found" : p === "no_routing" ? "Routing is not installed" : "" }

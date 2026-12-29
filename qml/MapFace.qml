@@ -13,6 +13,7 @@ Item {
     property alias map: map
     signal asked(string what, var value)
     signal searching
+    signal mapping                      // the maps of this car are wanted
     readonly property bool narrow: width < 700
     readonly property real side: corner.width ? corner.width + 4 : 20
 
@@ -46,6 +47,11 @@ Item {
         text: view.style === "" ? "No map installed" : "The map cannot be read"
         color: Theme.tx2
         font.pixelSize: 17
+    }
+    MapsButton {
+        visible: view.style === "" && view.state.maps === false
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.verticalCenter; topMargin: 20 }
+        onTapped: view.mapping()
     }
     // Credit the map data requires (ODbL, OpenMapTiles CC BY)
     Label {

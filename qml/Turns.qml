@@ -10,6 +10,7 @@ Item {
     property size corner: Qt.size(0, 0)
     signal asked(string what, var value)
     signal searching
+    signal mapping                      // the maps of this car are wanted
     readonly property bool guiding: state.phase === "guiding"
     readonly property real under: 68      // the corners and the search
     readonly property real gap: height < 400 ? 8 : 16
@@ -68,6 +69,11 @@ Item {
             visible: text !== ""
             text: view.state.destination && (parent.there || view.state.problem) ? view.state.destination : view.state.fix !== "valid" ? "No position" : ""
             color: Theme.tx2; font.pixelSize: 20; font.weight: Font.DemiBold
+        }
+        MapsButton {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: view.state.maps === false && !parent.there
+            onTapped: view.mapping()
         }
     }
 }

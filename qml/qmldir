@@ -3,6 +3,8 @@ singleton Theme 1.0 Theme.qml
 Arrival 1.0 Arrival.qml
 Card 1.0 Card.qml
 MapFace 1.0 MapFace.qml
+Maps 1.0 Maps.qml
+MapsButton 1.0 MapsButton.qml
 Keyboard 1.0 Keyboard.qml
 Label 1.0 Label.qml
 Line 1.0 Line.qml
