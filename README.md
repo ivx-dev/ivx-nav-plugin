@@ -16,6 +16,7 @@ drive moves it. Aarch64 is not built yet.
 | `cmake/plugin.cmake`, `yocto/` | the plugin for an image: the build with its SDK, and this repository's own layer with the recipe |
 | `system/`, `apps/`, `proto/`, `config/` | the presenter's process, from ivx-hmi `plugins/navigation` (at `f79489f`; removed there on 26 December 2026) with its rules and its test |
 | `tests/service/`, `tests/view/` | the service's rules; a finger on the views, and that they ask nothing of the network |
+| `nina/`, `tests/nina/` | what Nina has of it: tools, prompt, rules ("By voice", below); and how she takes them |
 
     maps/build.sh                                # Romania's maps, once; maps/disk.sh makes the car's disk of them
     ./build.sh && build/nav-host                 # --help. Space stops, L loses the position, O the whole way, F follows
@@ -124,7 +125,7 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
   and things with a name or of a kind (`maps/kinds.json`: "Tankstelle", "benzinărie ploiești"). Words may be begun only,
   without accents, in another language that OpenStreetMap has, or with a slip or two. The near place comes before the far one of the
   same word ("victoriei" is Calea Victoriei here before a Victoriei elsewhere); a town is found from afar; a street stands once in its town.
-  Castles and hospitals of several outlines too, by a place on one of them. No house numbers. What is looked for is kept nowhere;
+  Castles and hospitals of several outlines too, by a place on one of them. House numbers it does not look at: they are for what is said ("By voice"). What is looked for is kept nowhere;
 - **beside the way**: 50 m from it for three seconds, and a new one is worked out by itself, once for every 50 m driven; until it is
   there nothing is said of the old one. It begins where the car is heading, not with a turn back;
 - **the left window is navigation's** (`priority: 1` in `plugin.yaml`, ivx-docs HMI 20.11d): no opening takes it from there, a film or
@@ -139,6 +140,56 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
 picture over the network, with a cache, stays open for what lies outside; the gate (`view/Files.cpp`) would then
 let one named host through. Routes and search stay on the unit in any case: the exact from and to never leave the car.
 
+## By voice
+
+A person says where to go, and the car goes there: no typing, no list to press (the owner, 29 December 2026). One call of Nina's (`Go`, `NavigationSpeech` in
+`package.art`) finds the place, chooses, works out the way and starts; or it says what to ask, in one short question with three choices at the most, and the
+answer ends it. On the screen the preview and the start stay apart; what a person says to her is their word for both.
+
+| Her tool | What |
+|---|---|
+| `navigation_go` | a town, an address in its parts or whole, a sight, a shop, a kind of place near the car or near the destination, a saved name, "the last one", one of the choices |
+| `navigation_now` | where to, how far and how long still, when it arrives, the next turn; the saved names |
+| `navigation_stop`, `navigation_save`, `navigation_forget` | the guidance ends; a place under a name (an address, `here`, or where it is guiding to); one forgotten |
+
+- **`say`** in the answer is what she tells: "To Strada Victoriei 14, Turda: 45 kilometres, about 40 minutes, there at 19:40.", always with the place's name as the map
+  has it, so that a wrong one is heard. It waits 1.5 s for the search and the way together; what takes longer comes by the state (`go`: `NAV_GO_LOOKING`, then what became of it).
+- **What another destination replaces is said** ("Instead of Sibiu: To …"). A stop on the way is not there yet, and she says so. A finger on the screen comes before what she is still looking for.
+- **Her rules** (`nina/rules/navigation.llp`): no map, no position: said before anything is sent, with what helps. Each deed is a person's only (`persons` in `port.llp`).
+- **What goes to her model**: names of places, distances, times, the saved names. Never where the car is, in no field and in no question; nothing of it all is in a log.
+- **Saved names** are in `names` beside `places`, in the plugin's own folder: a plugin from before 0.4.0 reads `places` as it always did. "Acasă", "zuhause" and "my home"
+  are "home". What is deleted on the screen is forgotten for her too.
+
+### What is clear
+
+`impl/Where.cc` decides; `tests/service/where_test.cc` has a sentence for each line. It never takes another town than the one that was said without a word.
+
+| Said | Clear, and it goes there | Else |
+|---|---|---|
+| a town | the best is 1.5 before the next, in a cost of its size (a city 0, a town 1.5, a village 4), how it is called (just so 0, another language 1, the beginning alone 1 to 2) and how far it is (0.7 for each doubling) | which one? Also where a small place is called just so and a large one only begins so: Baia, or Baia Mare |
+| a town as it is misheard | only when none is called so. Letters that sound alike are one (sh, ș, s; k, c; w, v; tz, ț, t; Russian ones); a wrong vowel is half a slip; a city two slips at the most, a town 1.5, a village half a one | which one, or that there is none |
+| a street and a town | one street of the name in that town itself, not in the one beside it; another first word ("Calea" for "Strada") only where the said one is not there | which one? Of one in the town beside it, or that only sounds so by more than an eighth of a word: "Do you mean …?" Also where several towns have the name and the only one with such a street has not the house |
+| a street alone | the one in the town that the car is in; else the only one on the map; else one within 10 km when the next is three times as far | in up to three towns: which one? In more: "Which town?" |
+| a kind ("fuel") | the nearest, to the car, the destination or the town that was said | |
+| a thing's name | the first of the search's order when the next is 1.5 behind, or it is called just so | which one? |
+| a house number | that house; else the nearest number of the street up to 30 away, the same side first; else the street. **She says which** | |
+
+### House numbers
+
+`maps/search.py` puts them into a table of their own, `number`: OpenStreetMap's `addr:housenumber` of points, buildings and outlines, with the way between two of them
+(`addr:interpolation`), at the nearest street of the address's name, or at the village where the houses are counted without streets. A plugin from before 0.4.0 does
+not look at the table, and this one goes to the street, and says so, with a map that has none.
+
+Romania of 28 December 2026: 1,023,272 numbers on 43,506 streets and villages, in 3,915 of the 16,886 cities, towns and villages (132 of 133 cities, 271 of 320 towns,
+3,488 of 16,433 villages); the index is 27.0 MB with them. Of 2000 addresses drawn from the extract itself, said as street, number and town from București: 86.6 % went
+straight to the house (87.8 % to the right place, with the nearest number), 7.4 % ended in a question, 3.1 % were not found and that was said; the rest went to the right
+street and said that the number is not on the map, a few to its other end. That says how a known address is found, not how many of the country's houses are known.
+
+The tiles have house numbers too (the layer `housenumber`), without their streets. Taking the nearest named street for each would be wrong for 14.5 of 100
+(290 of 2000 addresses of the extract, which say their street): not used.
+
+After a change of `nina/` or of the messages: `scripts/bazel build //:navigation.tar && tests/nina/run --write bazel-bin/navigation.tar`, and commit `nina/rules/build`.
+
 ## The owner's six choices: the defaults taken until he answers (his to change)
 
 Where the service needs an answer it takes the one of the page of choices' "what I do now" (ivx s-fd30baf8,
@@ -151,7 +202,7 @@ Where the service needs an answer it takes the one of the page of choices' "what
 | 3. the position | the car's exact position, read by this process alone, kept no longer than guidance needs |
 | 4. what is drawn and what is said | neither: the state and the prompt are given to whoever asks, nobody asks yet |
 | 5. destinations and history | decided: kept (25 December 2026). Twelve saved places and the last twelve destinations, in the plugin's own folder on the unit (`impl/Places.cc`); each can be deleted, and the history at once. No time beside them, no track of where the car went, nothing of them in a log. They are the car's, not one profile's |
-| 6. Nina's part | no tool of hers yet. Decided: destinations, search results and kept places may go into her model (25 December 2026) |
+| 6. Nina's part | decided: she goes there by herself when she is asked (29 December 2026; "By voice", above). Destinations, search results and kept places may go into her model, the car's position never (25 December 2026) |
 
 ## Coverage and limits (VAL-IT33: "record available route coverage and provider limitations")
 
@@ -170,10 +221,12 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `apps/NavigationPlugin/impl/` | the process, its router, its stand-ins |
 | `tests/service/navigation_test.cc` | of the stand-ins: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03, NV-04 |
 | `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-11, on an invented town (`town.py`, `town/`) |
+| `tests/service/where_test.cc`, `spoken_test.cc` | of what is said: WH-01, what is meant or asked; SP-01 to SP-03, the calls that Nina makes, against the process. On an invented land (`land.py`, `land/`) |
+| `tests/nina/` | her port and her director with `nina/`, the process played |
 | `tests/service/position_test.cc` | PO-01 to PO-08: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
 | `tests/service/package_test.cc`, `maps_test.cc` | PK-01 to PK-04, MP-01 to MP-11: a region's package, and the maps by region with a server on this machine (`regions.py`: two invented ones) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
-| `tests/service/look.cc` | names looked for in a bundle, for measuring |
+| `tests/service/look.cc`, `said.cc` | names looked for in a bundle, and what is meant of what is said, for measuring |
 | `maps/package.py` | a region's package and the list of maps, for the server |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
 
