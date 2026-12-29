@@ -116,6 +116,8 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
   times a second. `FixType` `NONE`, or three seconds without a publication: the fix is lost. Its age is reckoned from when
   it arrived, never from the signal's own `Timestamp`. It is in no log and goes to nobody but this plugin's view. Where no
   Databroker is named: a stand-in, `Fix`, a point with its expiry, for tests; where one is named `Fix` is refused;
+- **its log** (Theia's, tag `navigation_plugin`): each change of the phase, by its name alone (`NAV_GUIDING`), and of a map that a person loads: begun,
+  goes on, waits, stopped, done, failed and why, removed, by the region's id, its version and size. Never a place, an address, a street, a destination or a position;
 - whether the car is parked: a stand-in, `Car`, with its expiry; not known is not parked. The view does not go by it: whether typing is
   allowed is IVI Core's word (`model.typing`), which asks State Management;
 - **the search: an index of our own** (`impl/Search.cc`), the bundle's `search.sqlite`, made by `maps/search.py`: towns, streets,

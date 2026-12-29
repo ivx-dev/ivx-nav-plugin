@@ -72,6 +72,23 @@ std::optional<MapHere> mapIn(const std::string& path, bool disk) {
     return m;
 }
 
+const char* word(Why why) {
+    switch (why) {
+        case Why::None: break;
+        case Why::NoFolder: return "no_folder";
+        case Why::NoServer: return "no_server";
+        case Why::NotReached: return "not_reached";
+        case Why::Refused: return "refused";
+        case Why::Ended: return "ended";
+        case Why::NoRoom: return "no_room";
+        case Why::Broken: return "broken";
+        case Why::NotThere: return "not_there";
+        case Why::NotWritten: return "not_written";
+        case Why::Guiding: return "guiding";
+    }
+    return "";
+}
+
 struct Got {
     enum Is { All, Cut, NotThere, Broken, Refused, Ours } is = Cut;   // Ours: the taker ended it
     std::string moved;
@@ -198,7 +215,7 @@ struct Maps::Part {
     }
 };
 
-Maps::Maps(Places places, std::function<void()> changed) : m_places(std::move(places)), m_changed(std::move(changed)) {
+Maps::Maps(Places places, std::function<void()> changed, Said said) : m_places(std::move(places)), m_changed(std::move(changed)), m_said(std::move(said)) {
     m_now.folder = ::access(m_places.own.c_str(), R_OK | W_OK | X_OK) == 0;
     ::umask(027);   // the map is drawn by the System UI, whose group the folder has (yocto/, ivx-navigation-maps.conf): it reads what is laid there
     if (m_now.folder) {
@@ -256,6 +273,11 @@ bool Maps::choose(const std::string& path) {
     return ::symlink((path.rfind(mine, 0) == 0 ? path.substr(mine.size()) : path).c_str(), next.c_str()) == 0 && ::rename(next.c_str(), link.c_str()) == 0;
 }
 
+void Maps::say(const std::string& region, const std::string& version, uint64_t size, const char* what, Why why) const {
+    const bool well = why == Why::None;
+    m_said(well, "map " + region + " " + version + ", " + std::to_string((size + (1u << 20) - 1) >> 20) + " MB: " + what + (well ? "" : std::string(": ") + word(why)));
+}
+
 void Maps::explain(Why why, const std::string& region) {
     const std::lock_guard lock(m_mutex);
     m_now.why = why, m_now.region = region;
@@ -285,12 +307,13 @@ bool Maps::load(const std::string& region) {
         m_now.why = !m_now.folder ? Why::NoFolder : Why::None;
         if (!m_now.folder) return true;
         if (!same) {
-            if (today() > m_now.index.valid_until) return m_now.why = Why::Ended, true;
+            const auto no = [&](Why why) { return m_now.why = why, say(offer->region, offer->version, offer->size, "failed", why), true; };
+            if (today() > m_now.index.valid_until) return no(Why::Ended);
             auto part = std::make_unique<Part>();
             part->offer = *offer;
             part->hosts = m_now.index.hosts;
             part->address = offer->url.empty() ? market(m_places.market).server + "/" + offer->file : offer->url;
-            if (part->address.front() == '/') return m_now.why = Why::NoServer, true;
+            if (part->address.front() == '/') return no(Why::NoServer);
             m_part = std::move(part);
             m_now.loading = Loading{offer->region, offer->name, offer->version, offer->size, 0, true, false};
             away(at(".loading"));
@@ -303,6 +326,8 @@ bool Maps::load(const std::string& region) {
             m_part->going = m_now.loading->going = false;
             m_now.why = Why::NotWritten;
         }
+        const auto& o = m_part->offer;
+        say(o.region, o.version, o.size, m_now.why != Why::None ? "failed" : same ? "goes on" : "begun", m_now.why);
     }
     m_wake.notify_all();
     return true;
@@ -334,6 +359,8 @@ bool Maps::drop(const std::string& region) {
     {
         const std::lock_guard lock(m_mutex);
         if (!m_now.loading || m_now.loading->going || m_now.loading->region != region) return false;
+        const auto& o = m_part->offer;
+        say(o.region, o.version, m_now.loading->taken, "removed, what had come of it");
         m_part.reset();
         m_now.loading.reset();
         m_now.why = Why::None;
@@ -350,6 +377,7 @@ bool Maps::remove(const MapHere& map) {
         const std::lock_guard lock(m_mutex);
         if (!away(map.path)) return false;
         m_sweep = true;
+        say(map.region, map.version, map.size, "removed");
     }
     if (chosen() == map.path) choose("");
     m_wake.notify_all();
@@ -430,7 +458,9 @@ void Maps::finish(std::unique_lock<std::mutex>& lock, Why why, bool keep) {
     m_stop = false;
     m_wait = 0;
     m_now.why = why;
-    m_now.region = m_part->offer.region;
+    const auto& o = m_part->offer;
+    m_now.region = o.region;
+    say(o.region, o.version, o.size, why != Why::None ? "failed" : keep ? "stopped" : "done", why);
     m_part->to.reset();
     if (keep) {
         m_part->going = m_now.loading->going = m_now.loading->checking = false;
@@ -513,6 +543,7 @@ void Maps::loadNow(std::unique_lock<std::mutex>& lock) {
     if (!to->problem().empty() || long_ || got.is == Got::Broken) return over(Why::Broken, false);
     if (got.is == Got::Cut || (got.is == Got::All && to->taken() < o.size)) {
         lock.lock();                                  // it goes on by itself: the person asked for it
+        if (m_now.why != Why::NotReached) say(o.region, o.version, o.size, "waits and tries again", Why::NotReached);   // once, however often it is tried
         m_now.why = Why::NotReached, m_now.region = o.region;
         m_wait = std::min(m_wait && to->taken() == began ? m_wait * 2 : m_places.again, 60000);
         lock.unlock();

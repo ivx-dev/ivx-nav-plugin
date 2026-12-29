@@ -50,7 +50,9 @@ public:
     };
 
     // `changed` is called on its thread: something of now() or here() is another.
-    Maps(Places places, std::function<void()> changed);
+    // `said`: a line for the log, of a map that a person loads (false: it went wrong). It has the region's id, its version and size, and never an address.
+    using Said = std::function<void(bool well, const std::string& line)>;
+    Maps(Places places, std::function<void()> changed, Said said);
     ~Maps();                                          // within half a second; what is loading goes on at the next start
     Maps(const Maps&) = delete;
 
@@ -74,12 +76,14 @@ private:
     void lookNow(std::unique_lock<std::mutex>& lock);
     void loadNow(std::unique_lock<std::mutex>& lock);
     void finish(std::unique_lock<std::mutex>& lock, Why why, bool keep);
+    void say(const std::string& region, const std::string& version, uint64_t size, const char* what, Why why = Why::None) const;
     bool keepPart();
     bool away(const std::string& path);
     std::string at(const char* name) const { return m_places.own + "/" + name; }
 
     const Places m_places;
     const std::function<void()> m_changed;
+    const Said m_said;
     mutable std::mutex m_mutex;
     std::condition_variable m_wake;
     Now m_now;

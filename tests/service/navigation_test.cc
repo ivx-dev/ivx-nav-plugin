@@ -14,6 +14,7 @@
 #include "lib/ivx_plugin_codecs.hh"
 
 #include <dirent.h>
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
@@ -24,6 +25,7 @@
 #include <csignal>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <thread>
 
@@ -101,7 +103,10 @@ int main(int, char** argv) {
     mux.start();
     setenv("THEIA_CONFIG", argv[2], 1);
     process = fork();
+    const std::string file = std::string(getenv("TEST_TMPDIR")) + "/log";
     if (!process) {
+        const int out = open(file.c_str(), O_CREAT | O_APPEND | O_WRONLY, 0600);
+        dup2(out, 1), dup2(out, 2);
         execl(argv[1], argv[1], nullptr);
         std::_Exit(127);
     }
@@ -248,6 +253,21 @@ int main(int, char** argv) {
 
     kill(process, SIGKILL);
     waitpid(process, nullptr, 0);
+
+    // Its log: each change of the phase once, by its name alone, and never a place, a position or what was searched for.
+    std::string line, phases, all;
+    for (std::ifstream in(file); std::getline(in, line);) {
+        all += line + "\n";
+        const size_t at = line.find("[#navigation_plugin] NAV_");
+        if (at != line.npos) phases += line.substr(at + 25) + " ";
+    }
+    if (phases != "PREVIEW GUIDING BROWSING PREVIEW BROWSING PREVIEW GUIDING ARRIVED BROWSING PREVIEW GUIDING ") {
+        std::fprintf(stderr, "phases: %s\n%s", phases.c_str(), all.c_str());
+        return 1;
+    }
+    for (const char* secret : {"59.9", "10.7", "akery", "ibrary", "arbour", "Northway"})
+        if (all.find(secret) != all.npos) return std::fprintf(stderr, "in its log: %s\n", secret), 1;
+    std::puts("PASS NV-05 its log has each change of the phase by its name alone, and no place");
     std::fflush(stdout);
     return 0;
 }

@@ -24,6 +24,7 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -416,6 +417,30 @@ esac
     const std::string log = text(tmp + "/log");
     for (const char* secret : {"59.9", "10.7", "60.9", "Library"}) CHECK(log.find(secret) == std::string::npos);
     std::printf("PASS MP-11 no position and no place in its %zu bytes of log\n", log.size());
+    // And what a person did with the maps, by region: each line once, in this order.
+    const auto of = [&](const char* region, const char* version, uint64_t size) { return "map " + std::string(region) + " " + version + ", " + std::to_string((size + (1 << 20) - 1) >> 20) + " MB: "; };
+    const std::string a = of("town", "2026-01-01", town.size()), b = of("village", "2026-01-01", village.size()), c = of("town", "2026-02-02", later.size());
+    std::vector<std::string> lines;
+    std::istringstream in(log);
+    for (std::string line; std::getline(in, line);)
+        if (const size_t at = line.find("[#navigation_plugin] map "); at != line.npos) lines.push_back(line.substr(at + 21));
+    const auto has = [&](size_t from, const std::vector<std::string>& these) {
+        for (size_t i = 0; i < these.size(); ++i)
+            if (from + i >= lines.size() || lines[from + i] != these[i]) return std::fprintf(stderr, "line %zu is not '%s'\n%s", from + i, these[i].c_str(), log.c_str()), false;
+        return true;
+    };
+    CHECK(has(0, {a + "failed: ended", a + "begun"}));
+    CHECK(std::count(lines.begin(), lines.end(), a + "waits and tries again: not_reached") >= 1 && std::count(lines.begin(), lines.end(), a + "done") == 1);
+    const auto at = [&](const std::string& line, size_t from = 0) { return size_t(std::find(lines.begin() + long(std::min(from, lines.size())), lines.end(), line) - lines.begin()); };
+    CHECK(has(at(a + "done"), {a + "done", b + "begun", b + "done", c + "begun", c + "failed: broken"}));
+    for (const char* why : {"broken", "no_room", "not_there", "refused"}) CHECK(at(c + "failed: " + why) < lines.size());
+    const size_t stopped = at(c + "stopped", at(c + "failed: refused"));
+    CHECK(has(stopped, {c + "stopped", c + "goes on", c + "done"}));
+    // The older one goes when the newer is there; then what the person removes. Their size is that on the car.
+    const auto removed = [&](const std::string& start) { return std::count_if(lines.begin(), lines.end(), [&](const auto& l) { return l.rfind(start, 0) == 0 && l.size() > 11 && l.substr(l.size() - 11) == "MB: removed"; }); };
+    CHECK(removed("map town 2026-01-01, ") == 1 && removed("map town 2026-02-02, ") == 1 && removed("map village 2026-01-01, ") == 1);
+    for (const char* never : {"127.0.0.1", "192.0.2.", "http", ".ivxmap"}) CHECK(log.find(never) == std::string::npos);
+    std::puts("PASS MP-12 a map that is loaded: begun, done, failed and why, removed, by its region and size, and no address");
     std::fflush(stdout);
     std::_Exit(0);
 }

@@ -31,6 +31,7 @@ struct Waiting {  // a prompt that waits for the focus
 struct NavigationPluginState {
     std::string start;
     uint64_t revision = 1;
+    system_navigation_NavPhase phase = system_navigation_NavPhase_NavPhase_NAV_BROWSING;   // the last that was told, for the log
     // The position: the car's, or without a Databroker as its stand-in gave it.
     std::unique_ptr<ivx::vehicle::Broker> car;
     bool simulated = true;

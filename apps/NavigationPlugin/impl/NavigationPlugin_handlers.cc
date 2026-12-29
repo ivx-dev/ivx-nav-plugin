@@ -228,14 +228,27 @@ const system_navigation_NavPlace* destination(const NavigationPluginState& s) {
     return s.guiding || s.arrived ? &s.route.to : s.preview.number && !waits(s) ? &s.preview.to : nullptr;  // of the state; an offer has its own
 }
 
+system_navigation_NavPhase phase(const NavigationPluginState& s) {
+    return s.guiding ? system_navigation_NavPhase_NavPhase_NAV_GUIDING : s.arrived ? system_navigation_NavPhase_NavPhase_NAV_ARRIVED
+         : s.preview.number && !waits(s) ? system_navigation_NavPhase_NavPhase_NAV_PREVIEW : system_navigation_NavPhase_NavPhase_NAV_BROWSING;
+}
+const char* word(system_navigation_NavPhase p) {
+    switch (p) {
+        case system_navigation_NavPhase_NavPhase_NAV_BROWSING: return "NAV_BROWSING";
+        case system_navigation_NavPhase_NavPhase_NAV_PREVIEW: return "NAV_PREVIEW";
+        case system_navigation_NavPhase_NavPhase_NAV_GUIDING: return "NAV_GUIDING";
+        case system_navigation_NavPhase_NavPhase_NAV_ARRIVED: return "NAV_ARRIVED";
+        default: return "NAV_PHASE_UNKNOWN";
+    }
+}
+
 NavigationState whole(const NavigationPluginState& s) {
     NavigationState m{};
     m.has_stamp = true;
     put(m.stamp.start, s.start);
     m.stamp.revision = s.revision;
     m.stamp.active = s.guiding;
-    m.phase = s.guiding ? system_navigation_NavPhase_NavPhase_NAV_GUIDING : s.arrived ? system_navigation_NavPhase_NavPhase_NAV_ARRIVED
-              : s.preview.number && !waits(s) ? system_navigation_NavPhase_NavPhase_NAV_PREVIEW : system_navigation_NavPhase_NavPhase_NAV_BROWSING;
+    m.phase = phase(s);
     m.fix = !s.fixed ? system_navigation_NavFixState_NavFixState_NAV_FIX_NONE : valid(s) ? system_navigation_NavFixState_NavFixState_NAV_FIX_VALID
                                                                                         : system_navigation_NavFixState_NavFixState_NAV_FIX_EXPIRED;
     m.latitude = s.at.latitude;
@@ -307,6 +320,7 @@ bool chooseMap(NavigationPlugin& node, NavigationPluginState& s);
 void tell(NavigationPlugin& node, NavigationPluginState& s) {
     if (chooseMap(node, s)) rt::post_info(node, "maps");                     // a way that held it to the one before is over
     prune(s);
+    if (const auto is = phase(s); is != s.phase) s.phase = is, node.log().info(word(is));   // its name alone: never where to, or where it is
     ++s.revision;
     node.broadcast_events_navigation_state(whole(s));
     arm(node, s);
@@ -552,7 +566,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
         places.tool = params.str("maps_tool", places.tool);
         places.free = uint64_t(params.u32("maps_free_mb", 1024)) << 20;
         places.again = int(std::clamp(params.u32("maps_again_ms", 5000), 10u, 60000u));
-        s.store = std::make_unique<Maps>(places, [this] { rt::post_info(*this, "maps"); });
+        s.store = std::make_unique<Maps>(places, [this] { rt::post_info(*this, "maps"); }, [this](bool well, const std::string& line) { well ? log().info(line) : log().warn(line); });
         s.mapsHere = s.store->here();
         if (!chooseMap(*this, s)) openMap(*this, s, s.disk);
     }
