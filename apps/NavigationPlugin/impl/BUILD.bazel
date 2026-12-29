@@ -4,7 +4,7 @@
 # first emit (you may want to add per-FC test_*.cc files; gen-fc
 # won't reach in and squash that).
 
-load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -15,7 +15,10 @@ package(default_visibility = ["//visibility:public"])
 cc_library(
     name = "navigation_state",
     hdrs = [
+        "Index.hh",
+        "Maps.hh",
         "NavigationPlugin_state.hh",
+        "Package.hh",
         "Places.hh",
         "Router.hh",
         "Search.hh",
@@ -41,6 +44,24 @@ cc_library(
     deps = [":navigation_state", "@sqlite", "@valhalla"],
 )
 
+# The maps by region: the one part that meets the network. A library of its own that shows nothing but itself: curl has BoringSSL
+# here and the vehicle's link OpenSSL, under the same names. In the image both have the image's OpenSSL (cmake/plugin.cmake).
+cc_binary(
+    name = "libnavigation_maps.so",
+    srcs = ["Index.cc", "Maps.cc", "Package.cc"],
+    additional_linker_inputs = ["maps.lds"],
+    copts = ["-std=c++20", "-O2", "-fPIC", "-Wall", "-Wextra", "-Wno-unused-parameter"],
+    linkopts = ["-Wl,--version-script=$(execpath maps.lds)"],
+    linkshared = True,
+    deps = [":navigation_state", "@curl", "@valhalla_rapidjson//:headers", "@zlib"],
+)
+
+cc_library(
+    name = "maps",
+    srcs = [":libnavigation_maps.so"],
+    deps = [":navigation_state"],
+)
+
 cc_library(
     name = "navigation_impl",
     srcs = [
@@ -54,6 +75,7 @@ cc_library(
         "-fPIC",
     ],
     deps = [
+        ":maps",
         ":router",
         "//apps/NavigationPlugin/lib:navigation_lib",
     ],

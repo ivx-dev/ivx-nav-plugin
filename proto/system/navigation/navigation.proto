@@ -45,6 +45,30 @@ enum NavProblem {
     NavProblem_NAV_NO_ROUTING = 2;
 }
 
+enum NavMapIs {
+    NavMapIs_NAV_MAP_UNKNOWN = 0;
+    NavMapIs_NAV_MAP_OFFERED = 1;
+    NavMapIs_NAV_MAP_HERE = 2;
+    NavMapIs_NAV_MAP_ON_DISK = 3;
+    NavMapIs_NAV_MAP_LOADING = 4;
+    NavMapIs_NAV_MAP_CHECKING = 5;
+    NavMapIs_NAV_MAP_STOPPED = 6;
+}
+
+enum NavMapsProblem {
+    NavMapsProblem_NAV_MAPS_NO_PROBLEM = 0;
+    NavMapsProblem_NAV_MAPS_NO_FOLDER = 1;
+    NavMapsProblem_NAV_MAPS_NO_SERVER = 2;
+    NavMapsProblem_NAV_MAPS_NOT_REACHED = 3;
+    NavMapsProblem_NAV_MAPS_REFUSED = 4;
+    NavMapsProblem_NAV_MAPS_ENDED = 5;
+    NavMapsProblem_NAV_MAPS_NO_ROOM = 6;
+    NavMapsProblem_NAV_MAPS_BROKEN = 7;
+    NavMapsProblem_NAV_MAPS_NOT_THERE = 8;
+    NavMapsProblem_NAV_MAPS_NOT_WRITTEN = 9;
+    NavMapsProblem_NAV_MAPS_GUIDING = 10;
+}
+
 message NavFix {
     double latitude = 1;
     double longitude = 2;
@@ -119,6 +143,7 @@ message NavigationState {
     bool saved = 32;
     NavOffer offer = 33;
     bool parked = 34;
+    uint32 maps_change = 35;
 }
 
 message NavCar {
@@ -158,6 +183,60 @@ message NavPlaces {
 
 message NavKeep {
     bool saved = 1;
+}
+
+message NavMap {
+    string region = 1;
+    string name = 2;
+    string version = 3;
+    NavMapIs is = 4;
+    uint32 size_mb = 5;
+    uint32 percent = 6;
+    bool shown = 7;
+    bool chosen = 8;
+    string newer = 9;
+    string attribution = 10;
+}
+
+message NavMapsAsk {
+    // empty body
+}
+
+message NavMaps {
+    uint32 change = 1;
+    repeated NavMap map = 2;
+    bool looking = 3;
+    bool listed = 4;
+    string list_until = 5;
+    NavMapsProblem problem = 6;
+    string problem_region = 7;
+    uint32 needs_mb = 8;
+    uint32 has_mb = 9;
+}
+
+message NavMapsLook {
+    // empty body
+}
+
+message NavMapLoad {
+    string region = 1;
+}
+
+message NavMapStop {
+    // empty body
+}
+
+message NavMapRemove {
+    string region = 1;
+}
+
+message NavMapChoose {
+    string region = 1;
+}
+
+message NavMapsAnswer {
+    system_ivx_plugin.PluginReason reason = 1;
+    NavMaps maps = 2;
 }
 
 message NavForget {

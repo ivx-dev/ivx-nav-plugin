@@ -11,6 +11,7 @@ find_package(TheiaNode CONFIG REQUIRED)
 find_package(Qt6 6.12 REQUIRED COMPONENTS Core Quick Svg)
 find_package(QMapLibre REQUIRED COMPONENTS Core)
 find_package(SQLite3 REQUIRED)
+find_package(CURL REQUIRED)  # maps that a person asks for (impl/Maps.cc)
 include(GNUInstallDirs)
 add_subdirectory(${IVX_HMI}/plugins/common ${CMAKE_BINARY_DIR}/plugins_common)
 add_subdirectory(${IVX_HMI}/vehicle/link ${CMAKE_BINARY_DIR}/vehicle_link)
@@ -24,7 +25,7 @@ if(NOT IVX_NAVIGATION_VEHICLE)
     message(WARNING "IVX_NAVIGATION_VEHICLE is empty: the navigation will not know where the car is")
 endif()
 ivx_plugin(navigation PACKAGE navigation NODE Navigation QML Navigation.View IMPORTS ivx_plugin ENV ${IVX_NAVIGATION_VEHICLE})
-target_link_libraries(navigation PRIVATE vehicle_link valhalla SQLite3::SQLite3)
+target_link_libraries(navigation PRIVATE vehicle_link valhalla SQLite3::SQLite3 CURL::libcurl)
 
 # The maps are files of some GB that the process maps: the limit of ivx_plugin (1 GiB of addresses, tree.cmake) ends it at the first
 # route. What it may hold in memory stays limited, by its group (system.memory_mb in plugin.yaml).

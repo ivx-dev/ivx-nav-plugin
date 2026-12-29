@@ -3,10 +3,22 @@
   "nodes": {
     "navigation_plugin": {
       "maps": "/data/maps/current",
+      "own_maps": "/data/ivx-maps",
+      "maps_market": "/etc/ivx/maps.json",
+      "maps_trust": "/security-zone/trust/release",
+      "maps_tool": "mender-artifact",
+      "maps_free_mb": 1024,
+      "maps_again_ms": 5000,
       "stand_ins": false
     },
     "process": {
       "maps": "/data/maps/current",
+      "own_maps": "/data/ivx-maps",
+      "maps_market": "/etc/ivx/maps.json",
+      "maps_trust": "/security-zone/trust/release",
+      "maps_tool": "mender-artifact",
+      "maps_free_mb": 1024,
+      "maps_again_ms": 5000,
       "stand_ins": false
     }
   },

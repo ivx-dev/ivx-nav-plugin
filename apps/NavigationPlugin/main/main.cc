@@ -191,6 +191,18 @@ int main(int argc, char** argv) {
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavPlacesAsk, NavPlaces>(
             navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavMapsAsk, NavMaps>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavMapsLook, NavMapsAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavMapLoad, NavMapsAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavMapStop, NavMapsAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavMapRemove, NavMapsAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
+        config_mux.register_call<NavMapChoose, NavMapsAnswer>(
+            navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavKeep, NavigationAnswer>(
             navigation_plugin_cfg, navigation_plugin);
         config_mux.register_call<NavForget, NavigationAnswer>(

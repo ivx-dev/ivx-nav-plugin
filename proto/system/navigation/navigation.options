@@ -23,6 +23,17 @@ system_navigation.NavigationState.maps   max_size:96
 system_navigation.NavigationState.kept   max_size:32
 system_navigation.NavRoutePart.shape   max_size:4096
 system_navigation.NavPlaces.kept   max_count:24
+system_navigation.NavMap.region   max_size:32
+system_navigation.NavMap.name   max_size:48
+system_navigation.NavMap.version   max_size:24
+system_navigation.NavMap.newer   max_size:24
+system_navigation.NavMap.attribution   max_size:96
+system_navigation.NavMaps.map   max_count:24
+system_navigation.NavMaps.list_until   max_size:16
+system_navigation.NavMaps.problem_region   max_size:32
+system_navigation.NavMapLoad.region   max_size:32
+system_navigation.NavMapRemove.region   max_size:32
+system_navigation.NavMapChoose.region   max_size:32
 system_navigation.NavForget.place   max_size:32
 system_navigation.NavSearch.query   max_size:48
 system_navigation.NavPreviewAsk.place   max_size:32

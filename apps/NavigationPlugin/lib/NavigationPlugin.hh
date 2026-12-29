@@ -52,6 +52,14 @@ using NavDrop = system_navigation_NavDrop;
 using NavigationAnswer = system_navigation_NavigationAnswer;
 using NavPlacesAsk = system_navigation_NavPlacesAsk;
 using NavPlaces = system_navigation_NavPlaces;
+using NavMapsAsk = system_navigation_NavMapsAsk;
+using NavMaps = system_navigation_NavMaps;
+using NavMapsLook = system_navigation_NavMapsLook;
+using NavMapsAnswer = system_navigation_NavMapsAnswer;
+using NavMapLoad = system_navigation_NavMapLoad;
+using NavMapStop = system_navigation_NavMapStop;
+using NavMapRemove = system_navigation_NavMapRemove;
+using NavMapChoose = system_navigation_NavMapChoose;
 using NavKeep = system_navigation_NavKeep;
 using NavForget = system_navigation_NavForget;
 using NavFix = system_navigation_NavFix;
@@ -205,6 +213,24 @@ public:
                                             NavigationPluginState& s);
 
     NavPlaces handle_call(const NavPlacesAsk& req,
+                                            NavigationPluginState& s);
+
+    NavMaps handle_call(const NavMapsAsk& req,
+                                            NavigationPluginState& s);
+
+    NavMapsAnswer handle_call(const NavMapsLook& req,
+                                            NavigationPluginState& s);
+
+    NavMapsAnswer handle_call(const NavMapLoad& req,
+                                            NavigationPluginState& s);
+
+    NavMapsAnswer handle_call(const NavMapStop& req,
+                                            NavigationPluginState& s);
+
+    NavMapsAnswer handle_call(const NavMapRemove& req,
+                                            NavigationPluginState& s);
+
+    NavMapsAnswer handle_call(const NavMapChoose& req,
                                             NavigationPluginState& s);
 
     NavigationAnswer handle_call(const NavKeep& req,

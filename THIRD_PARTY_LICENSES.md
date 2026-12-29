@@ -62,6 +62,7 @@ SOFTWARE.
 | the time zones (tz) | public domain | " |
 | SQLite 3.53.4 | public domain | the search; linked by the presenter, by `MODULE.bazel` |
 | Boost; zlib | BSL-1.0; Zlib | " |
+| libcurl | curl (as MIT) | loads a map that a person asks for; linked by the presenter: the image's, and by `MODULE.bazel` in the tests, with BoringSSL (Apache-2.0) |
 | gRPC with protobuf, Abseil, re2, c-ares, upb, OpenSSL; KUKSA's interface | Apache-2.0; BSD-3-Clause; Apache-2.0; BSD-3-Clause; MIT; BSD-3-Clause; Apache-2.0; Apache-2.0 | by ivx-hmi's `vehicle/link` |
 | **OpenStreetMap's data**, in the tiles, the routes and the names | ODbL 1.0, © OpenStreetMap contributors | whoever passes the maps on keeps the credit and the licence |
 | OpenMapTiles' schema | CC BY 4.0, © OpenMapTiles | the credit on every map |

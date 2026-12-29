@@ -3,6 +3,7 @@
 #include "Attach.h"
 #include "Broker.h"
 #include "Kept.h"
+#include "impl/Maps.hh"
 #include "impl/Places.hh"
 #include "impl/Router.hh"
 #include "impl/Search.hh"
@@ -54,6 +55,12 @@ struct NavigationPluginState {
     struct Trip { Point from; int heading; system_navigation_NavPlace to; };
     std::unique_ptr<Worker<Trip, Planned>> planner;
     std::string version, maps;                         // the bundle; its folder where a map to draw is in it
+    // The maps of this car, by region (Maps.hh). None: the tests' stand-ins.
+    std::unique_ptr<Maps> store;
+    std::vector<MapHere> mapsHere;                     // as they were seen last
+    std::string mapPath;                               // of the one that is open
+    std::string disk;
+    uint32_t mapsChange = 1;
     uint32_t ticket = 0;
     bool planning = false, again = false;              // again: from here on, for what is guided
     system_navigation_NavPlace asked{};
