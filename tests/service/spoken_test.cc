@@ -170,6 +170,9 @@ int main(int, char** argv) {
     SAY("Strada Victoriei 14.", go({"", "Strada Victoriei", "14"}), NAV_GO_WHICH, "Strada Victoriei in Turda, in Cluj-Napoca or in Baia Mare\\?");
     SAY("The one in Turda.", go({"", "", "", "", 1}), NAV_GO_STARTED, "To Strada Victoriei 14, Turda" + How);     // its number is not forgotten
     stopped();
+    go({"", "Strada Victoriei", "16"});
+    SAY("The one in Turda.", go({"", "", "", "", 1}), NAV_GO_STARTED, "Number 16 isn't on the map, so it goes to number 15\\. To Strada Victoriei 15, Turda" + How);
+    stopped();
     go({"", "Strada Victoriei", "14"});
     SAY("The one in Turda, said again whole.", go({"", "Strada Victoriei", "14", "Turda"}), NAV_GO_STARTED, "To Strada Victoriei 14, Turda" + How);
     stopped();
@@ -241,8 +244,8 @@ int main(int, char** argv) {
     end();
     std::ifstream in(log);
     const std::string all_((std::istreambuf_iterator<char>(in)), {});
-    CHECK(!all_.empty());
-    for (const char* place : {"Turda", "Timi", "Cluj", "Bucure", "Lalelelor", "Victoriei", "home", "60.0", "10.0"}) CHECK(all_.find(place) == std::string::npos);
+    CHECK(all_.find("NAV_GUIDING") != std::string::npos);            // what it says of itself is here
+    for (const char* place : {"Work", "work", "Grandma", "gym", "Turda", "Timi", "Cluj", "Bucure", "Lalelelor", "Victoriei", "home", "60.0", "10.0"}) CHECK(all_.find(place) == std::string::npos);
     std::puts("PASS SP-03 a finger is before her; no place, address or position is in the log, nor where the car is in what she reads");
     if (bad) return std::fprintf(stderr, "%d of %d sentences are wrong\n", bad, said), 1;
     std::printf("%d sentences\n", said);
