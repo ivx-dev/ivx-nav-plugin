@@ -1,0 +1,16 @@
+verbs:
+  - {verb: NAVIGATION_GO, meaning: "drive to a place, or change the destination (place, street, number, town, choice)"}
+  - {verb: NAVIGATION_STOP, meaning: "stop guiding"}
+  - {verb: NAVIGATION_SAVE, meaning: "save a place under a name (name)"}
+  - {verb: NAVIGATION_FORGET, meaning: "forget a saved place (name)"}
+slots:
+  place: string
+  street: string
+  number: string
+  town: string
+  name: string
+map:
+  - {verb: NAVIGATION_GO, atom: "cmd(go)", act: go}
+  - {verb: NAVIGATION_STOP, atom: "cmd(stop)", act: stop}
+  - {verb: NAVIGATION_SAVE, atom: "cmd(save)", act: save}
+  - {verb: NAVIGATION_FORGET, atom: "cmd(forget)", act: forget}

@@ -1,0 +1,6 @@
+display: the navigation
+line: "navigation: the way to a place, and guidance there"
+voice: line
+program: navigation.llp
+clock: {beats: 1}
+world: {in: [], out: [cmd, way]}

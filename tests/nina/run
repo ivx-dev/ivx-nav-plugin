@@ -1,0 +1,37 @@
+#!/bin/sh
+# Nina's part (nina/) against her own port and the car's real director: would she take it, is nina/rules/build what nina/rules makes, and what becomes
+# of her calls (navigation_test.go). No model, no process of ours, no network.
+#   scripts/bazel build //:navigation.tar && tests/nina/run bazel-bin/navigation.tar
+# Her sources and the compiler as ivx-hmi's scripts/nina-check leaves them in NINA_CACHE (~/.cache/ivx/nina); needs go and python3 with PyYAML.
+#   --write: makes nina/rules/build anew first, after a change of nina/ or of the messages
+set -eu
+write=
+[ "${1:-}" != --write ] || { write=yes; shift; }
+tar=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+cd "$(dirname "$0")/../.."
+cache=${NINA_CACHE:-$HOME/.cache/ivx/nina}; car=${NINA_CAR:-$cache/nina-car}; rules=$PWD/nina/rules
+export PYTHONDONTWRITEBYTECODE=1 METISC="$cache/metis-lang/src/metisc" METIS_HOME="$cache/nina-narratives"
+tmp=$(mktemp -d); trap 'chmod -R u+w "$tmp"; rm -r "$tmp"' EXIT
+mkdir "$tmp/navigation" "$tmp/build" "$tmp/root"
+cp "$rules"/*.llp "$rules"/*.yaml "$tmp/navigation"
+(cd "$tmp/navigation" && "$METISC" --link . -o "$tmp/out" >/dev/null)
+for step in --write --check; do python3 "$METIS_HOME/ontology/ports.py" $step "$tmp/navigation" >/dev/null; done
+cp -r "$tmp"/out/navigation.image.v-* "$tmp/build/image"; rm "$tmp/build/image/image.lock"
+cp "$tmp/navigation/port.rows" "$rules/intent.yaml" "$rules/host.yaml" "$tmp/build/"
+tar -C "$tmp/root" -xf "$tar"; chmod -R u+w "$tmp/root"
+at=$tmp/root/navigation
+if [ -n "$write" ]; then
+    mkdir -p "$rules/build"; [ -f "$rules/build/sha256" ] || echo none > "$rules/build/sha256"
+    rsync -r --checksum --delete --exclude /sha256 "$tmp/build/" "$rules/build/"
+    rm -r "$at/nina/rules"; cp -r nina/. "$at/nina/"
+    "$cache/bin/nina-plugin-check" -write "$at" >/dev/null
+    cat "$at/nina/rules/build/sha256" > "$rules/build/sha256"
+fi
+diff -r -x sha256 "$tmp/build" "$rules/build" || { echo "nina/rules/build is not made from nina/rules: tests/nina/run --write" >&2; exit 1; }
+diff -r nina "$at/nina" -x messages.binpb -x bounds.options || { echo "$tar is of another nina/" >&2; exit 1; }
+[ "$(wc -c < nina/prompt.md)" -le 2048 ] || { echo "nina/prompt.md: more than the 2048 bytes that she takes" >&2; exit 1; }
+"$cache/bin/nina-plugin-check" -prefix navigation -car "$cache/nina-car-personality-plugin" "$at"
+runtime=$cache/metis-lang/runtime
+printf '{"Replace": {"%s/core/carcore/port/navigation_test.go": "%s/tests/nina/navigation_test.go"}}' "$car" "$PWD" > "$tmp/overlay.json"
+export GOWORK=off GOFLAGS=-p=4 CGO_CFLAGS="-I$runtime/c" CGO_LDFLAGS="-L$runtime/build -Wl,-rpath,$runtime/build" CAR_PERSONALITY="$cache/nina-car-personality-plugin" NAVIGATION_ROOT="$tmp/root"
+cd "$car/core" && go test -count=1 -tags grpc -overlay "$tmp/overlay.json" -run '^TestNavigation' ${VERBOSE:+-v} ./carcore/port

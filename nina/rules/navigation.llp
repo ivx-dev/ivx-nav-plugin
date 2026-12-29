@@ -1,0 +1,27 @@
+catalog navigation 1.
+provenance text "the owner, 2026-12-29: 'She can talk to the search engine to figure out the street and then enter it directly into navigation'" "2026-12-29".
+layers (dyn).
+stages (serve).
+namespace navigation produce (dyn).
+type verb {go stop save forget}.
+pred cmd(verb) : navigation.
+type means {ready no_map no_position unseen}.
+pred way(means) : navigation.            % reading, exactly one before a go: whether a way can be worked out now
+pred done(verb) : navigation.
+pred refused(verb) : navigation.
+stage serve {
+  %% It looks for the place and guides there.
+  go [dyn] : cmd(go) * $way(ready) -o done(go).
+  %% There is no map on this car yet. One can be loaded in Settings, under Plugins, Navigation, Maps.
+  go_no_map [dyn] : cmd(go) * $way(no_map) -o refused(go).
+  %% It isn't known where the car is right now, so no way can be worked out. It can as soon as the car has its position again.
+  go_no_position [dyn] : cmd(go) * $way(no_position) -o refused(go).
+  %% The navigation doesn't say whether it is ready, so nothing was started.
+  go_unseen [dyn] : cmd(go) * $way(unseen) -o refused(go).
+  %% Guidance stops.
+  stop [dyn] : cmd(stop) -o done(stop).
+  %% The place is saved.
+  save [dyn] : cmd(save) -o done(save).
+  %% The place is forgotten.
+  forget [dyn] : cmd(forget) -o done(forget).
+}

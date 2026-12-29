@@ -1,0 +1,8 @@
+# What her rules read before a way is asked for: whether there can be one.
+NAVIGATION_GO:
+  field: able
+  atoms:
+    NavAble_NAV_READY: ["way(ready)"]
+    NavAble_NAV_NO_MAP: ["way(no_map)"]
+    NavAble_NAV_NO_POSITION: ["way(no_position)"]
+    "*": ["way(unseen)"]

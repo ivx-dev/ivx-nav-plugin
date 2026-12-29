@@ -1,0 +1,38 @@
+{
+  "format": "metis-image/1",
+  "name": "navigation",
+  "composition_key": null,
+  "toolchain": {
+    "metisc": "metisc",
+    "spec": [15, 16, 17]
+  },
+  "one_member": true,
+  "planner": null,
+  "director": null,
+  "members": [
+    {
+      "name": "navigation",
+      "role": "package",
+      "bundle": "members/navigation",
+      "bundle_key": "6ea17929df45",
+      "wire_key": "2606f2c123d56cacc8b3bea7bddc4b425e2e20e312d089285732d187971912bc",
+      "source_key": "a63703742135e5cf0bb5c8ac572a00a8beb1cbb6915d4f325555bb5af080d961",
+      "program": "navigation.llp",
+      "extensions": [],
+      "host": null,
+      "clock": {
+        "beats": "1"
+      },
+      "display": "the navigation",
+      "line": "navigation: the way to a place, and guidance there",
+      "voice": "line"
+    }
+  ],
+  "ports": [],
+  "world": {
+    "out": [],
+    "in": []
+  },
+  "response": null,
+  "priority": []
+}

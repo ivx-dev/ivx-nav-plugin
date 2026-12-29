@@ -1,0 +1,11 @@
+# metis ground-wire artifact — catalog navigation v1; GENERATED, do not edit.
+N 1 0
+E 0 -1 1 go ; c cmd(go) 1 ; o done(go) 1 ; p way(ready) 1
+E 0 -1 1 go_no_map ; c cmd(go) 1 ; o refused(go) 1 ; p way(no_map) 1
+E 0 -1 1 go_no_position ; c cmd(go) 1 ; o refused(go) 1 ; p way(no_position) 1
+E 0 -1 1 go_unseen ; c cmd(go) 1 ; o refused(go) 1 ; p way(unseen) 1
+E 0 -1 1 stop ; c cmd(stop) 1 ; o done(stop) 1
+E 0 -1 1 save ; c cmd(save) 1 ; o done(save) 1
+E 0 -1 1 forget ; c cmd(forget) 1 ; o done(forget) 1
+I 
+S 0

@@ -1,0 +1,299 @@
+{
+ "format": "metis-sidecar/1",
+ "catalog": "navigation",
+ "key": "2606f2c123d56cacc8b3bea7bddc4b425e2e20e312d089285732d187971912bc",
+ "extensions": [],
+ "init": {},
+ "steps": 0,
+ "stages": [
+  "serve"
+ ],
+ "events": [
+  {
+   "i": 0,
+   "canon": 1,
+   "name": "go",
+   "rule": "go",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "It looks for the place and guides there."
+  },
+  {
+   "i": 1,
+   "canon": 2,
+   "name": "go_no_map",
+   "rule": "go_no_map",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "There is no map on this car yet. One can be loaded in Settings, under Plugins, Navigation, Maps."
+  },
+  {
+   "i": 2,
+   "canon": 3,
+   "name": "go_no_position",
+   "rule": "go_no_position",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "It isn't known where the car is right now, so no way can be worked out. It can as soon as the car has its position again."
+  },
+  {
+   "i": 3,
+   "canon": 4,
+   "name": "go_unseen",
+   "rule": "go_unseen",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The navigation doesn't say whether it is ready, so nothing was started."
+  },
+  {
+   "i": 4,
+   "canon": 6,
+   "name": "stop",
+   "rule": "stop",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "Guidance stops."
+  },
+  {
+   "i": 5,
+   "canon": 5,
+   "name": "save",
+   "rule": "save",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The place is saved."
+  },
+  {
+   "i": 6,
+   "canon": 0,
+   "name": "forget",
+   "rule": "forget",
+   "kind": "clause",
+   "stage": "serve",
+   "line": "The place is forgotten."
+  }
+ ],
+ "cards": [
+  {
+   "name": "navigation",
+   "text": "the owner, 2026-12-29: 'She can talk to the search engine to figure out the street and then enter it directly into navigation'",
+   "relation": "served",
+   "moves": [],
+   "effects": [],
+   "slots": [
+    "verb",
+    "means"
+   ]
+  }
+ ],
+ "queries": [],
+ "script": [
+  {
+   "name": "navigation",
+   "relation": "served",
+   "text": "the owner, 2026-12-29: 'She can talk to the search engine to figure out the street and then enter it directly into navigation'",
+   "clauses": [
+    {
+     "name": "go",
+     "stage": "serve",
+     "doc": "It looks for the place and guides there.",
+     "premises": [
+      {
+       "atom": "cmd(go)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "way(ready)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(go)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "go_no_map",
+     "stage": "serve",
+     "doc": "There is no map on this car yet. One can be loaded in Settings, under Plugins, Navigation, Maps.",
+     "premises": [
+      {
+       "atom": "cmd(go)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "way(no_map)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(go)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "go_no_position",
+     "stage": "serve",
+     "doc": "It isn't known where the car is right now, so no way can be worked out. It can as soon as the car has its position again.",
+     "premises": [
+      {
+       "atom": "cmd(go)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "way(no_position)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(go)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "go_unseen",
+     "stage": "serve",
+     "doc": "The navigation doesn't say whether it is ready, so nothing was started.",
+     "premises": [
+      {
+       "atom": "cmd(go)",
+       "n": 1,
+       "kept": false
+      },
+      {
+       "atom": "way(unseen)",
+       "n": 1,
+       "kept": true
+      }
+     ],
+     "effects": [
+      {
+       "atom": "refused(go)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "stop",
+     "stage": "serve",
+     "doc": "Guidance stops.",
+     "premises": [
+      {
+       "atom": "cmd(stop)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(stop)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "save",
+     "stage": "serve",
+     "doc": "The place is saved.",
+     "premises": [
+      {
+       "atom": "cmd(save)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(save)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    },
+    {
+     "name": "forget",
+     "stage": "serve",
+     "doc": "The place is forgotten.",
+     "premises": [
+      {
+       "atom": "cmd(forget)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "effects": [
+      {
+       "atom": "done(forget)",
+       "n": 1,
+       "kept": false
+      }
+     ],
+     "target": null
+    }
+   ],
+   "atoms": [
+    {
+     "name": "cmd",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    },
+    {
+     "name": "way",
+     "doc": "",
+     "args": [
+      "means"
+     ]
+    },
+    {
+     "name": "done",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    },
+    {
+     "name": "refused",
+     "doc": "",
+     "args": [
+      "verb"
+     ]
+    }
+   ],
+   "missing": {
+    "clause_doc": [],
+    "atom_doc": [
+     "cmd",
+     "way",
+     "done",
+     "refused"
+    ]
+   }
+  }
+ ],
+ "ir": null
+}

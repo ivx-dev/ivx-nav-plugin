@@ -1,0 +1,60 @@
+form: 2   # of nina/, as the specification of her plugins counts them (8.11)
+# Nina's tools of the navigation. One call goes there: it searches, chooses, works out the way and starts, or says what to ask. What a
+# person says to her is their word for both, the search and the start; on the screen the two stay apart.
+state: {request: NavTripNow, reply: NavTrip}
+tools:
+  - name: navigation_go
+    request: NavGoTo
+    reply: NavTripAnswer
+    description: >-
+      Drive somewhere: finds the place in the car's map and starts guidance at once, in one call. For a town, an address, a sight, a shop,
+      a kind of place (fuel, parking, pharmacy), or a saved one ("home", "work", "the last one"). While it guides elsewhere, this
+      changes the destination.
+    fields:
+      place: {description: "a town, sight, shop, kind of place, or a saved place's name; just as the person said it. Not for an address"}
+      street: {description: "of an address: the street, without the number"}
+      number: {description: "of an address: the house number, as 12 or 12A"}
+      town: {description: "the town or village it is in, if the person said one"}
+      near: {description: "for a kind of place: NavNear_NAV_NEAR_ME, or NavNear_NAV_NEAR_DESTINATION near where it is guiding to"}
+      choice: {description: "the person's answer to the last question: the number of one of `choices`, and nothing else with it"}
+      stop_on_way: {description: "true if they want to stop there and then go on to where it is guiding to"}
+    deadline_ms: 3000
+    sent:
+      while: {go: [NavGo_NAV_GO_LOOKING]}
+      ok: {go: [NavGo_NAV_GO_STARTED]}
+      overtaken: {go: [NavGo_NAV_GO_OVERTAKEN]}
+      within_ms: 30000
+      say: go
+  - name: navigation_now
+    request: NavTripNow
+    reply: NavTrip
+    description: >-
+      How the trip stands: where it is guiding to, how far and how long still, when it arrives, the next turn; the saved places' names
+      and the last destination.
+    deadline_ms: 1000
+  - name: navigation_stop
+    request: NavEnd
+    reply: NavTripAnswer
+    description: Stop guiding.
+    deadline_ms: 1000
+  - name: navigation_save
+    request: NavSave
+    reply: NavTripAnswer
+    description: >-
+      Save a place under a name, as home or work. An address, or `here` for where the car is now; with neither, where it is guiding to.
+    fields:
+      name: {required: true, description: "the name, as home, work or grandma"}
+      here: {description: "true: where the car is now"}
+      place: {description: "a town, sight or shop to save; not for an address"}
+      street: {description: "of an address: the street, without the number"}
+      number: {description: "of an address: the house number"}
+      town: {description: "the town or village it is in"}
+      choice: {description: "the number of one of `choices`, after a question"}
+    deadline_ms: 3000
+  - name: navigation_forget
+    request: NavUnsave
+    reply: NavTripAnswer
+    description: Forget a saved place by its name; "last" forgets where it guided to before.
+    fields:
+      name: {required: true, description: "one of `saved`, or last"}
+    deadline_ms: 1000

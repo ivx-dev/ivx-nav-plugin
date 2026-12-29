@@ -1,0 +1,77 @@
+# metis rows — catalog navigation_port v1; GENERATED, do not edit.
+W 1
+E individuals individual is_a known_as
+E offering offered does fits told_by usual persons filled runs fired_by approved_for by reaches
+E owning own passes drafts runs reads hosted
+E replaying replayed replays
+E naming notion stands_for
+E reporting report reports gives raises shows proposes happened opens_wait
+E noting command notes
+E observing sensor tells measures reads_as signs
+E providing skill provides
+T individual class base
+T offered verb base
+T own verb open
+T replayed verb open
+T command - open
+T notion - base
+T report - open
+T sensor - base
+T skill - base
+T navigation_guidance individual open
+T navigation_place individual open
+T navigation_verb offered closed navigation_go navigation_stop navigation_save navigation_forget
+T navigation_command command closed go stop save forget
+H approved_for
+H by
+H does
+h navigation_forget remove *navigation_place
+h navigation_go begin *navigation_guidance
+h navigation_save add *navigation_place
+h navigation_stop end *navigation_guidance
+H drafts
+H filled
+H fired_by
+H fits
+h navigation_forget
+h navigation_go
+h navigation_save
+h navigation_stop
+H gives
+H happened
+H hosted
+H is_a
+h *navigation_guidance function
+h *navigation_place record
+H known_as
+H measures
+H notes
+H opens_wait
+H passes
+h *own
+H persons
+h navigation_forget
+h navigation_go
+h navigation_save
+h navigation_stop
+H proposes
+H provides
+H raises
+H reaches
+H reads
+H reads_as
+H replays
+h *replayed
+H reports
+h *report
+H runs
+h navigation_forget forget
+h navigation_go go
+h navigation_save save
+h navigation_stop stop
+H shows
+H signs
+H stands_for
+H tells
+H told_by
+H usual

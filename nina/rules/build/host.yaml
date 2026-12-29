@@ -1,0 +1,4 @@
+readings:
+  tool: navigation_readings
+  verbs:
+    NAVIGATION_GO: [["way(ready)"], ["way(no_map)"], ["way(no_position)"], ["way(unseen)"]]

@@ -1,0 +1,21 @@
+catalog navigation_port 1.
+include "ontology/port/terms.llp".
+% Guidance is a function that goes on until it ends; a saved place is a record of the person's.
+type navigation_guidance < individual open.
+is_a(X, function) :- X : navigation_guidance.
+type navigation_place < individual open.
+is_a(X, record) :- X : navigation_place.
+type navigation_verb < offered {navigation_go navigation_stop navigation_save navigation_forget}.
+does(navigation_go, begin, X) :- X : navigation_guidance.
+does(navigation_stop, end, X) :- X : navigation_guidance.
+does(navigation_save, add, X) :- X : navigation_place.
+does(navigation_forget, remove, X) :- X : navigation_place.
+persons(navigation_go).                 % a person's only, each: she drives nobody anywhere on an idea of her own
+persons(navigation_stop).
+persons(navigation_save).
+persons(navigation_forget).
+type navigation_command < command {go stop save forget}.
+runs(navigation_go, go).
+runs(navigation_stop, stop).
+runs(navigation_save, save).
+runs(navigation_forget, forget).
