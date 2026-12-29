@@ -1,7 +1,7 @@
 SUMMARY = "Navigation: the map and turn by turn, offline. Process and view, without maps"
 HOMEPAGE = "https://github.com/ivx-dev/ivx-nav-plugin"
 LICENSE = "Apache-2.0 & MIT & BSD-2-Clause & BSL-1.0 & ISC & OFL-1.1"
-LIC_FILES_CHKSUM = "file://LICENSE;md5=86d3f3a95c324c9479bd8986968f4327 file://THIRD_PARTY_LICENSES.md;md5=5c777e8a616886a730b6132227652fc2"
+LIC_FILES_CHKSUM = "file://LICENSE;md5=86d3f3a95c324c9479bd8986968f4327 file://THIRD_PARTY_LICENSES.md;md5=e957837ff0223d639ded43eee5ccfa9c"
 
 # The repository is private: a build that has no access to it names a clone of its own.
 IVX_NAVIGATION_GIT ??= "github.com/ivx-dev/ivx-nav-plugin.git"
