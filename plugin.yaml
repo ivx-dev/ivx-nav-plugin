@@ -1,9 +1,10 @@
 # Navigation (IVX-INF 4.1): the map and turn by turn, everything on the unit. README.md
+# No `hosts:`: the one server it ever asks, for a map that a person wants, is named by the car (/etc/ivx/maps.json), not by the plugin.
 name: navigation
 id: 20                     # ivx manifests/addresses.yaml
-version: 0.2.3
+version: 0.3.0
 category: navigation
-description: the map, the way to a destination and guidance to it, offline
+description: the map, the way to a destination and guidance to it, offline; its maps are loaded by region
 targets: [ivx]
 needs: [ivx-view/2]
 view:
@@ -15,6 +16,9 @@ view:
   restart: true            # libnavigationitems.so stays in the process (its types are Qt's, and MapLibre has threads)
   look: own                # TrailCurrent Godwit's, the owner's choice
   one_face: "it has two, in one root (qml/Place.qml): how the map was looked at is kept over the change"
+  menu:                    # Map is its own page; Maps, the maps of this car by region (qml/Maps.qml), is the panel of its settings
+    items:
+      - {id: maps, name: Maps}
   presentations: [{id: full, kind: full}, {id: card, kind: card, compact: true}, {id: pane, kind: pane, folded: returns, priority: 1, head: false, edge: true}]
 system:
   folders: [run, state]    # where it is guiding to, for after a crash; the saved places and the last destinations

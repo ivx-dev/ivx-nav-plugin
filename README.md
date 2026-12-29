@@ -15,7 +15,7 @@ drive moves it. Aarch64 is not built yet.
 | `maps/` | makes a region's maps on the build machine; what it makes is not in this repository |
 | `cmake/plugin.cmake`, `yocto/` | the plugin for an image: the build with its SDK, and this repository's own layer with the recipe |
 | `system/`, `apps/`, `proto/`, `config/` | the presenter's process, from ivx-hmi `plugins/navigation` (at `f79489f`; removed there on 26 December 2026) with its rules and its test |
-| `tests/service/`, `tests/view/` | the service's rules; a finger on the views, and that nothing is asked of the network |
+| `tests/service/`, `tests/view/` | the service's rules; a finger on the views, and that they ask nothing of the network |
 
     maps/build.sh                                # Romania's maps, once; maps/disk.sh makes the car's disk of them
     ./build.sh && build/nav-host                 # --help. Space stops, L loses the position, O the whole way, F follows
@@ -37,11 +37,39 @@ offscreen platform there is no OpenGL, so the map is not drawn and `tst_map.qml`
 
 ## Maps
 
-OpenStreetMap, read from files on the unit: no provider, no key, no network (the owner, 25 December 2026). `view/Files`
+OpenStreetMap, read from files on the unit: no provider, no key, no network (the owner, 25 December 2026), but for the load of a map that a person asks for (29 December 2026). `view/Files`
 lets the map's library read files of this machine and nothing else. `maps/build.sh` makes a region: the tiles
 (Planetiler), the style (Headwaters', and Godwit's night), routing (Valhalla). Romania, of 24 December 2026: 458 MB of tiles, 386 MB of
 routing, 22 MB of search, 102 MB of letters and styles; Cluj to Constanța, 704 km, is worked out in 0.16 s on the build machine.
 "© OpenMapTiles © OpenStreetMap contributors" stands on every map, as ODbL and CC BY ask; the card on Home has no map.
+
+### Maps by region
+
+The panel `Maps` (`qml/Maps.qml`, the node `maps` of the plugin's own menu; without a map the page has a button to it) shows the maps on the car and those that
+the server has, and loads, stops, removes and chooses. The view holds nothing: it draws `NavMaps` and sends wishes (`Maps`, `MapsLook`, `MapLoad`, `MapStop`,
+`MapRemove`, `MapChoose` in `package.art`); `maps_change` in the state says when to read again.
+
+- **Nothing is fetched before a press**: neither the list nor a map. A request says nothing of the car: the address of the file, and `ivx-navigation` as who asks.
+- **The server** is the car's to name, `/etc/ivx/maps.json`: `{"server": "https://…", "ca": "/a/file.pem"}`, `ca` if it is not a public one; `http://` for a private address alone.
+- **The list**, `maps.mender`, is a Mender artifact as the marketplace's listing, signed by the same key (`/security-zone/trust/release/release.pem` or `spare.pem`), of type
+  `ivx-maps`, called `maps-20…`, with `maps.json` in it. One with a lower number than the last is refused; past `valid_until` it is shown and nothing new is loaded from it.
+- **A package**, `REGION-VERSION.ivxmap`, is unpacked while it comes, so that it never needs room twice, into `/data/ivx-maps/.loading`. A break: it goes on by itself from where
+  it was; after a new start of the process from the last mark (every 32 MB). Its size, its SHA-256 and each file's are looked at before the folder takes its name, in one
+  step. What is broken is thrown away, and the map that was there stays. `..`, absolute names, links and devices are refused.
+- **Room**: what is still to come and 1 GB for the rest of the car (`maps_free_mb`), before it starts and all the while.
+- **Which map**: that of where the car is; of several there the chosen one, then the disk's. Elsewhere the chosen one, then the disk's. It stays while a way is
+  looked at or guided, and is not removed meanwhile. The disk's (`/data/maps/current`) is on the car and cannot be removed.
+- **The folder** `/data/ivx-maps` comes with `ivx-navigation-system`, in a bundle. Without it the panel says that the car's software must be updated first.
+
+To make one, and the list, for a server of plain files:
+
+```sh
+maps/package.py pack /path/to/romania -o out                                          # a folder of maps/build.sh, or of the maps' disk
+maps/package.py index --number 1 -o out out/romania-2026-12-24.json                   # out/maps.mender, not signed
+mender-artifact sign out/maps.mender -k KEY                                           # the release key, where the marketplace's listing is signed
+```
+
+Romania of 24 December 2026: 698 MB to load, 990 MB on the car.
 
 ## The look: TrailCurrent Godwit's
 
@@ -105,7 +133,7 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
 - for tests alone (`stand_ins`): five invented places, whose answer comes with `SearchDone`;
 - the prompt: made 200 m before a manoeuvre, lasting 10 s.
 
-**Everything is on the unit, and the unit has Romania alone**, for tests and in the car (the owner, 25 December 2026). The map's
+**Everything is on the unit, and Romania is the one region there is so far** (the owner, 25 December 2026). The map's
 picture over the network, with a cache, stays open for what lies outside; the gate (`view/Files.cpp`) would then
 let one named host through. Routes and search stay on the unit in any case: the exact from and to never leave the car.
 
@@ -141,8 +169,10 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `tests/service/navigation_test.cc` | of the stand-ins: INF-T08, INF-T09, VAL-IT33, NV-01, NV-02, NV-03, NV-04 |
 | `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-11, on an invented town (`town.py`, `town/`) |
 | `tests/service/position_test.cc` | PO-01 to PO-08: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
+| `tests/service/package_test.cc`, `maps_test.cc` | PK-01 to PK-04, MP-01 to MP-11: a region's package, and the maps by region with a server on this machine (`regions.py`: two invented ones) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
 | `tests/service/look.cc` | names looked for in a bundle, for measuring |
+| `maps/package.py` | a region's package and the list of maps, for the server |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
 
 ## In an image
@@ -151,7 +181,7 @@ waited for the focus past its time is gone for good (AUD-T20).
 `SRCREV_hmi` (the image's own of ivx-hmi: Core refuses a view of another interface). This repository is private, so only an image made
 on a machine that has it can. `yocto/README.md` is the handoff for who
 builds the image. The recipe brings no maps: `maps/disk.sh` makes a file system of them, labelled `ivx-maps`, and
-`data-maps.mount` mounts that read only on `/data/maps`. Without it the plugin says that there are none.
+`data-maps.mount` mounts that read only on `/data/maps`. Without it, and with none loaded, the plugin says that there are none.
 
 Its rights on the vehicle are the five signals of `ivx-navigation.scope`, to read. Its limit is that of its memory group
 (`system.memory_mb`). ivx-hmi's 1 GiB of `mem_limit_bytes` is lifted by `cmake/plugin.cmake`: it counts addresses, Valhalla maps the
