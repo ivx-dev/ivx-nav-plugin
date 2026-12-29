@@ -29,7 +29,8 @@ drive moves it. Aarch64 is not built yet.
 
 The views can also be built and run with the emulator image's SDK, which has the car's own Qt and MapLibre (`SDK`: where it is
 installed, `SYSROOT`: `$SDK/sysroots/corei7-64-agl-linux`). Its programs run with the sysroot's loader, not the machine's; on Qt's
-offscreen platform there is no OpenGL, so the map is not drawn and `tst_map.qml` fails at its start; all the rest runs:
+offscreen platform there is no OpenGL, so the map is not drawn and `tst_map.qml` fails at its start; all the rest runs (the SDK's
+environment is not taken while `LD_LIBRARY_PATH` is set: unset it first):
 
     (. $SDK/environment-setup-corei7-64-agl-linux && cmake -S . -B build-sdk -G Ninja -DCMAKE_TOOLCHAIN_FILE=$OECORE_NATIVE_SYSROOT/usr/share/cmake/OEToolchainConfig.cmake \
         -DQt6_DIR=$SDKTARGETSYSROOT/usr/lib/cmake/Qt6 -DCMAKE_PREFIX_PATH=$SDKTARGETSYSROOT/usr && cmake --build build-sdk -j4)
@@ -60,6 +61,10 @@ the server has, and loads, stops, removes and chooses. The view holds nothing: i
 - **Room**: what is still to come and 1 GB for the rest of the car (`maps_free_mb`), before it starts and all the while.
 - **Which map**: that of where the car is; of several there the chosen one, then the disk's. Elsewhere the chosen one, then the disk's. It stays while a way is
   looked at or guided, and is not removed meanwhile. The disk's (`/data/maps/current`) is on the car and cannot be removed.
+- **The search alone**: names and house numbers newer than a map's own, for a map that is there (from 0.4.1). The panel has a row for it, "House numbers for Romania", with
+  "Update", only while such a map is on the car or on its disk. It comes as a map does and is looked at as one; its index is opened too. Then it is laid beside the map, in one
+  step, as `.search-REGION-VERSION`, and is used with the versions of the map that it `fits`. The map's files are not touched; where anything is wrong, the search is the one
+  before. It goes with the last map that it fits. A plugin from before 0.4.1 sees neither the entry in the list (`searches`) nor the folder, and uses the map's own search.
 - **The folder** `/data/ivx-maps` comes with `ivx-navigation-system`, in a bundle. Without it the panel says that the car's software must be updated first.
 
 To make one, and the list, for a server of plain files:
@@ -67,10 +72,12 @@ To make one, and the list, for a server of plain files:
 ```sh
 maps/package.py pack /path/to/romania -o out                                          # a folder of maps/build.sh, or of the maps' disk
 maps/package.py index --number 1 -o out out/romania-2026-12-24.json                   # out/maps.mender, not signed
+maps/package.py search search.sqlite --region romania --version 2026-12-28 --fits 2026-12-24 -o out     # of maps/search.py; then its .json in the list
 mender-artifact sign out/maps.mender -k KEY                                           # the release key, where the marketplace's listing is signed
 ```
 
-Romania of 24 December 2026: 698 MB to load, 990 MB on the car.
+Romania of 24 December 2026: 698 MB to load, 990 MB on the car; the search of 28 December for it: 16 MB, 27 MB on the car. A street that was drawn or named anew in the
+days between is found and not drawn, and a way to it may end beside it.
 
 ## The look: TrailCurrent Godwit's
 
@@ -154,6 +161,8 @@ answer ends it. On the screen the preview and the start stay apart; what a perso
 
 - **`say`** in the answer is what she tells: "To Strada Victoriei 14, Turda: 45 kilometres, about 40 minutes, there at 19:40.", always with the place's name as the map
   has it, so that a wrong one is heard. It waits 1.5 s for the search and the way together; what takes longer comes by the state (`go`: `NAV_GO_LOOKING`, then what became of it).
+- **Which of two towns of a name** is said with a street in one of them: "There is another Petrești; this one is near Sebeș, 259 kilometres from here." Of a city with a small
+  namesake only when the house is not on the map. A village has the town that it is near after its name.
 - **What another destination replaces is said** ("Instead of Sibiu: To …"). A stop on the way is not there yet, and she says so. A finger on the screen comes before what she is still looking for.
 - **Her rules** (`nina/rules/navigation.llp`): no map, no position: said before anything is sent, with what helps. Each deed is a person's only (`persons` in `port.llp`).
 - **What goes to her model**: names of places, distances, times, the saved names. Never where the car is, in no field and in no question; nothing of it all is in a log.
@@ -178,7 +187,7 @@ answer ends it. On the screen the preview and the start stay apart; what a perso
 
 `maps/search.py` puts them into a table of their own, `number`: OpenStreetMap's `addr:housenumber` of points, buildings and outlines, with the way between two of them
 (`addr:interpolation`), at the nearest street of the address's name, or at the village where the houses are counted without streets. A plugin from before 0.4.0 does
-not look at the table, and this one goes to the street, and says so, with a map that has none.
+not look at the table, and this one goes to the street, and says so, with a map that has none. A map that is there gets them with "Update" ("The search alone", above).
 
 Romania of 28 December 2026: 1,023,272 numbers on 43,506 streets and villages, in 3,915 of the 16,886 cities, towns and villages (132 of 133 cities, 271 of 320 towns,
 3,488 of 16,433 villages); the index is 27.0 MB with them. Of 2000 addresses drawn from the extract itself, said as street, number and town from București: 86.6 % went
@@ -187,6 +196,8 @@ street and said that the number is not on the map, a few to its other end. That 
 
 The tiles have house numbers too (the layer `housenumber`), without their streets. Taking the nearest named street for each would be wrong for 14.5 of 100
 (290 of 2000 addresses of the extract, which say their street): not used.
+
+`Place` (id to name, town, distance) is a clean read for whoever has an id of the state, of the results, the kept places or a trip's choices, and wants to say what it is.
 
 After a change of `nina/` or of the messages: `scripts/bazel build //:navigation.tar && tests/nina/run --write bazel-bin/navigation.tar`, and commit `nina/rules/build`.
 
@@ -224,9 +235,10 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `tests/service/where_test.cc`, `spoken_test.cc` | of what is said: WH-01, what is meant or asked; SP-01 to SP-03, the calls that Nina makes, against the process. On an invented land (`land.py`, `land/`) |
 | `tests/nina/` | her port and her director with `nina/`, the process played |
 | `tests/service/position_test.cc` | PO-01 to PO-08: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
-| `tests/service/package_test.cc`, `maps_test.cc` | PK-01 to PK-04, MP-01 to MP-11: a region's package, and the maps by region with a server on this machine (`regions.py`: two invented ones) |
+| `tests/service/package_test.cc`, `maps_test.cc` | PK-01 to PK-04, MP-01 to MP-14: a region's package, and the maps by region with a server on this machine (`regions.py`: two invented ones) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
-| `tests/service/look.cc`, `said.cc` | names looked for in a bundle, and what is meant of what is said, for measuring |
+| `tests/service/look.cc`, `said.cc`, `go.cc` | names looked for in a bundle, what is meant of what is said, and what becomes of Nina's calls in the process, for measuring |
+| `tests/service/neutral.py` | takes the maker's name out of the heads of the test maps' tiles |
 | `maps/package.py` | a region's package and the list of maps, for the server |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
 
