@@ -10,7 +10,7 @@ QtObject {
     readonly property color tx: dark ? "#ffffff" : "#1a1a1a"
     readonly property color tx2: dark ? "#aaaaaa" : "#4a4a4a"
     readonly property color acc: dark ? "#7BC96A" : "#3D7B31"
-    // Not "on…": a name that begins so is a signal's handler in QML, and was black by day too.
+    // Not onAcc: beside `acc`, QML read `onAcc: …` as acc's handler, not as a colour, and it stayed black by day. inkOnAlert alike.
     readonly property color inkOnAcc: dark ? "#000000" : "#ffffff"
     // The route's line and the vehicle: Godwit's green by night; by day the day's accent, as the green on a light map is too pale
     // for a line (2.9 to 1 over its ground, 4.7 so).
