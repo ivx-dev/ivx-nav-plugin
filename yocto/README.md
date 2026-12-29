@@ -46,6 +46,8 @@ The owner's rulings of 25 December 2026: navigation is on in every image; Romani
 | `/usr/lib/theia/tree.d/ivx-navigation.json` | the supervisor starts it; its limit is 512 MB of its memory group |
 | `/usr/lib/tmpfiles.d/ivx-plugin-navigation.conf` | its own folders: `/var/lib/ivx-plugin-state/navigation`, for the kept destinations, and `/run/ivx-plugins/navigation`, for going on after a crash |
 | `/etc/ivx/vehicle/ivx-navigation.scope` | five signals to read; the image makes `ivx-navigation.token` of it. The token is a secret |
+| `/usr/lib/tmpfiles.d/ivx-navigation-maps.conf` | of `ivx-navigation-system`: `/data/ivx-maps`, for the maps that a person loads; the navigation's, and the System UI reads it. The package itself needs nothing of it: without it the panel says that the car's software comes first |
+| `/etc/ivx/maps.json` | **not brought**: the image or the configuration names the server of the maps, `{"server": "https://…", "ca": "/a/file.pem"}` (`ca` is optional; `http://` for a private address alone). Without it the panel says that the car has no address for maps |
 | `data-maps.mount`, `90-ivx-maps.rules` | the disk `ivx-maps` on `/data/maps`, read only; wanted by the disk itself, so that without one nothing waits |
 
 `mem_limit_bytes` in the tree file is 16 GiB on purpose: it counts addresses, and Valhalla maps its whole file of tiles. With ivx-hmi's
@@ -54,7 +56,7 @@ usual 1 GiB the process may be ended at a route. The bound that counts is the me
 ## Is it right? In this order
 
 1. The package's files are those of the table; no error of `do_package_qa`.
-2. Without the maps' disk: the image starts, Home has the tab "Navigation", the page says "No maps installed".
+2. Without the maps' disk: the image starts, Home has the tab "Navigation", the page says "No maps installed", and its button leads to the panel of the maps.
 3. With it: `systemctl is-active data-maps.mount`; `ls /data/maps/current/`; the page, made wide, shows Romania.
 4. `journalctl -b | grep navigation_plugin`: "IVI Core knows this plugin now" and "Databroker …: reading 5 of 5". Fewer: the token.
 5. `ls -ld /var/lib/ivx-plugin-state/navigation`: of `theia`, 0750.

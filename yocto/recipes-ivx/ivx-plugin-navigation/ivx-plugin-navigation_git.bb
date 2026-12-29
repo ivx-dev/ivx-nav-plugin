@@ -1,7 +1,7 @@
 SUMMARY = "Navigation: the map and turn by turn, offline. Process and view, without maps"
 HOMEPAGE = "https://github.com/ivx-dev/ivx-nav-plugin"
 LICENSE = "Apache-2.0 & MIT & BSD-2-Clause & BSL-1.0 & ISC & OFL-1.1"
-LIC_FILES_CHKSUM = "file://LICENSE;md5=86d3f3a95c324c9479bd8986968f4327 file://THIRD_PARTY_LICENSES.md;md5=ccec14ec9d6fab04c33ebe8c67e35fcc"
+LIC_FILES_CHKSUM = "file://LICENSE;md5=86d3f3a95c324c9479bd8986968f4327 file://THIRD_PARTY_LICENSES.md;md5=5c777e8a616886a730b6132227652fc2"
 
 # The repository is private: a build that has no access to it names a clone of its own.
 IVX_NAVIGATION_GIT ??= "github.com/ivx-dev/ivx-nav-plugin.git"
@@ -20,7 +20,8 @@ SRC_URI = "git://${IVX_NAVIGATION_GIT};protocol=${IVX_NAVIGATION_PROTOCOL};branc
            git://github.com/eggert/tz.git;protocol=https;nobranch=1;name=tz;destsuffix=nav-sources/tz \
            git://github.com/martinus/unordered_dense.git;protocol=https;nobranch=1;name=unordered_dense;destsuffix=nav-sources/unordered_dense \
            git://github.com/mapbox/vtzero.git;protocol=https;nobranch=1;name=vtzero;destsuffix=nav-sources/vtzero \
-           file://ivx-navigation.scope file://data-maps.mount file://90-ivx-maps.rules"
+           file://ivx-navigation.scope file://data-maps.mount file://90-ivx-maps.rules \
+           file://ivx-navigation-maps.conf"
 SRCREV_valhalla = "5c7f918e61306521d79cc4496d40c19c5305fa4b"
 SRCREV_date = "b2e917ce6ca8dc11403772f6161b8f69f808c38b"
 SRCREV_flatbush = "b7a28a07bb97f708c9a8780b3d7af3908429baa8"
@@ -38,7 +39,7 @@ S = "${UNPACKDIR}/own"
 inherit qt6-cmake pkgconfig python3native ivx-plugin
 
 DEPENDS = "qtbase qtbase-native qtdeclarative qtdeclarative-native qtsvg maplibre-native-qt theia-node artheia-native \
-           nanopb-generator-native protobuf-native nanopb-runtime grpc grpc-native protobuf boost sqlite3 zlib"
+           nanopb-generator-native protobuf-native nanopb-runtime grpc grpc-native protobuf boost sqlite3 zlib curl"
 
 IVX_NAVIGATION_VEHICLE ??= "IVX_VEHICLE_BROKER=127.0.0.1:55555;IVX_VEHICLE_BROKER_CA=/etc/kuksa-val/CA.pem;IVX_VEHICLE_BROKER_NAME=localhost;\
 IVX_VEHICLE_BROKER_TOKEN=/etc/ivx/vehicle/ivx-navigation.token"
@@ -48,15 +49,19 @@ do_install:append() {
     install -D -m 0644 ${UNPACKDIR}/ivx-navigation.scope ${D}${sysconfdir}/ivx/vehicle/ivx-navigation.scope
     install -D -m 0644 ${UNPACKDIR}/data-maps.mount ${D}${systemd_system_unitdir}/data-maps.mount
     install -D -m 0644 ${UNPACKDIR}/90-ivx-maps.rules ${D}${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules
+    install -D -m 0644 ${UNPACKDIR}/ivx-navigation-maps.conf ${D}${nonarch_libdir}/tmpfiles.d/ivx-navigation-maps.conf
     install -D -m 0644 ${S}/THIRD_PARTY_LICENSES.md ${D}${datadir}/ivx/plugins/navigation/THIRD_PARTY_LICENSES.md
 }
 
 # The plugin's package comes from the marketplace too, so it has files in the plugin's own places alone. What it may read of the vehicle,
-# and the maps' disk, are ivx-navigation-system: a bundle brings it, never the marketplace, and a car without it refuses the plugin.
+# and the maps' disk and folder, are ivx-navigation-system: a bundle brings it, never the marketplace, and a car without it refuses the plugin.
 PACKAGES = "${PN}-dbg ivx-navigation-system ${PN}"
-SUMMARY:ivx-navigation-system = "What the bundle brings for the navigation: what it may read of the vehicle, and the maps' disk"
+SUMMARY:ivx-navigation-system = "What the bundle brings for the navigation: what it may read of the vehicle, the maps' disk, and the folder of those that a person loads"
 FILES:ivx-navigation-system = "${sysconfdir}/ivx/vehicle/ivx-navigation.scope ${systemd_system_unitdir}/data-maps.mount \
-                               ${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules"
+                               ${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules \
+                               ${nonarch_libdir}/tmpfiles.d/ivx-navigation-maps.conf"
+# Whose a list of maps is, it asks the tool that the marketplace asks too
+RDEPENDS:ivx-navigation-system = "mender-artifact"
 FILES:${PN} = "${datadir}/ivx/plugins/navigation ${libexecdir}/ivx/navigation ${nonarch_libdir}/theia/tree.d/ivx-navigation.json \
                ${nonarch_libdir}/tmpfiles.d/ivx-plugin-navigation.conf"
 RDEPENDS:${PN} = "ivx-system-ui ivx-navigation-system"
