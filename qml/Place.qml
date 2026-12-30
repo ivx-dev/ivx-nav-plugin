@@ -16,12 +16,14 @@ Item {
     property bool simple: width < fullFrom
     // Turn by turn is for a drive; before one is asked for, the map at the car's place is there too.
     readonly property bool turns: simple && (state.phase === "guiding" || state.phase === "arrived" || state.maps === false)
-    // The maps of this car (Maps.qml): `paged` where the shell's own menu leads to them (Panel), else they are opened over the map.
+    // The maps of this car (Maps.qml). The shell's menu has them as a node of ours, `shell.view`, for the full page and for the left pane
+    // alike; one that is older has none, and they are opened over the map.
     property var maps: null
-    property bool paged: false
+    property QtObject shell: null
+    readonly property bool paged: shell !== null && typeof shell.view === "string" && typeof shell.askView === "function"
     property bool mapsShown: false
-    signal mapsWanted
-    function openMaps() { if (paged) mapsWanted(); else mapsShown = true }
+    Binding on mapsShown { when: panel.paged; value: panel.paged && panel.shell.view === "maps" }
+    function openMaps() { if (paged) shell.askView("maps"); else mapsShown = true }
 
     // What a person asked for: search (the words), preview (a place), start (a preview), drop (it), stop (what is guided),
     // keep (its destination, or not any more), forget (a place; none: the history),

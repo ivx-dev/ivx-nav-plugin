@@ -16,7 +16,8 @@ Item {
         anchors.fill: parent
         corner: Qt.size(100, 60)
         state: service.state; route: service.route; style: service.style; maps: service.maps
+        shell: pane.model
         onAsked: (what, value) => service.ask(what, value)
     }
-    Signs { visible: !place.search.visible; foldable: pane.foldable; closable: pane.closable; cornered: pane.cornered; onFold: pane.fold(); onClose: pane.close() }
+    Signs { visible: !place.search.visible || place.mapsShown; foldable: pane.foldable; closable: pane.closable; cornered: pane.cornered; onFold: pane.fold(); onClose: pane.close() }
 }

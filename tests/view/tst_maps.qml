@@ -141,7 +141,7 @@ TestCase {
         verify(load.mapToItem(one, 0, 0).x >= 0)
     }
 
-    // Without a map the page says so, and leads there. The pane has it over the map; a full page by the shell's own menu.
+    // Without a map the page says so, and leads there: by the shell's own menu, or over the map where the shell has none (an older one).
     function test_from_the_pane() {
         const model = createTemporaryObject(models, test), pane = createTemporaryObject(panes, test, { model: model })
         waitForRendering(pane)
@@ -207,6 +207,21 @@ TestCase {
         verify(!findChild(panel, "query").activeFocus)
         model.view = ""
         verify(!findChild(panel, "query").activeFocus)
+    }
+    // In the left pane too, at each of its widths, and with a map on the car: "Maps" in the menu lit up there and nothing opened.
+    function test_from_the_menu_in_the_pane_data() { return [{ tag: "455", w: 455 }, { tag: "910", w: 910 }, { tag: "1280", w: 1280 }] }
+    function test_from_the_menu_in_the_pane(row_) {
+        const model = createTemporaryObject(shells, test), pane = createTemporaryObject(panes, test, { model: model, width: row_.w })
+        model.state = Object.assign({}, model.state, { maps: "/nowhere" })
+        waitForRendering(pane)
+        model.view = "maps"
+        verify(pane.place.mapsShown); verify(!pane.place.uncovered)
+        const ask = model.calls.filter(c => c[0] === "maps")
+        compare(ask.length, 1)
+        ask[0][2](true, { done: true, maps: { maps: [map("town", "here")], problem: "" } })
+        verify(row(findChild(pane, "mapsPanel").item, "town")); verify(!findChild(pane, "mapsBack").visible)
+        model.view = ""
+        verify(!pane.place.mapsShown); verify(pane.place.uncovered)
     }
     function test_from_the_full_page() {
         const model = createTemporaryObject(shells, test), panel = createTemporaryObject(panels, test, { model: model })
