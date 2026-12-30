@@ -1,0 +1,13 @@
+# What the ground station has of maps, for the navigation alone: it has no token of the car's and gets none (README.md, "Maps by region").
+[Unit]
+Description=IVX: the navigation's requests about maps
+
+[Socket]
+ListenStream=/run/ivx-navigation-maps.sock
+SocketUser=ivx-navigation
+SocketMode=0600
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

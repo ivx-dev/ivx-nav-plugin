@@ -1,0 +1,11 @@
+# One for each request, by the System UI's program (ivx-hmi market/README.md, --assets). With these two words it answers for maps, and for no plugin.
+[Unit]
+Description=IVX: a request about maps
+CollectMode=inactive-or-failed
+
+[Service]
+Environment=LC_ALL=C.UTF-8
+ExecStart=/usr/libexec/ivx/ivx-plugind --assets map --user ivx-navigation
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal

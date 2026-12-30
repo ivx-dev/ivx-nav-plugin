@@ -21,7 +21,7 @@ SRC_URI = "git://${IVX_NAVIGATION_GIT};protocol=${IVX_NAVIGATION_PROTOCOL};branc
            git://github.com/martinus/unordered_dense.git;protocol=https;nobranch=1;name=unordered_dense;destsuffix=nav-sources/unordered_dense \
            git://github.com/mapbox/vtzero.git;protocol=https;nobranch=1;name=vtzero;destsuffix=nav-sources/vtzero \
            file://ivx-navigation.scope file://data-maps.mount file://90-ivx-maps.rules \
-           file://ivx-navigation-maps.conf"
+           file://ivx-navigation-maps.conf file://ivx-navigation-maps.socket file://ivx-navigation-maps@.service"
 SRCREV_valhalla = "5c7f918e61306521d79cc4496d40c19c5305fa4b"
 SRCREV_date = "b2e917ce6ca8dc11403772f6161b8f69f808c38b"
 SRCREV_flatbush = "b7a28a07bb97f708c9a8780b3d7af3908429baa8"
@@ -36,7 +36,7 @@ SRCREV_FORMAT = "own_hmi"
 PV = "0.1+git"
 S = "${UNPACKDIR}/own"
 
-inherit qt6-cmake pkgconfig python3native ivx-plugin
+inherit qt6-cmake pkgconfig python3native systemd ivx-plugin
 
 DEPENDS = "qtbase qtbase-native qtdeclarative qtdeclarative-native qtsvg maplibre-native-qt theia-node artheia-native \
            nanopb-generator-native protobuf-native nanopb-runtime grpc grpc-native protobuf boost sqlite3 zlib curl"
@@ -48,6 +48,7 @@ EXTRA_OECMAKE += "-DIVX_HMI=${UNPACKDIR}/hmi -DNAV_SOURCES=${UNPACKDIR}/nav-sour
 do_install:append() {
     install -D -m 0644 ${UNPACKDIR}/ivx-navigation.scope ${D}${sysconfdir}/ivx/vehicle/ivx-navigation.scope
     install -D -m 0644 ${UNPACKDIR}/data-maps.mount ${D}${systemd_system_unitdir}/data-maps.mount
+    install -m 0644 ${UNPACKDIR}/ivx-navigation-maps.socket ${UNPACKDIR}/ivx-navigation-maps@.service ${D}${systemd_system_unitdir}/
     install -D -m 0644 ${UNPACKDIR}/90-ivx-maps.rules ${D}${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules
     install -D -m 0644 ${UNPACKDIR}/ivx-navigation-maps.conf ${D}${nonarch_libdir}/tmpfiles.d/ivx-navigation-maps.conf
     install -D -m 0644 ${S}/THIRD_PARTY_LICENSES.md ${D}${datadir}/ivx/plugins/navigation/THIRD_PARTY_LICENSES.md
@@ -56,10 +57,13 @@ do_install:append() {
 # The plugin's package comes from the marketplace too, so it has files in the plugin's own places alone. What it may read of the vehicle,
 # and the maps' disk and folder, are ivx-navigation-system: a bundle brings it, never the marketplace, and a car without it refuses the plugin.
 PACKAGES = "${PN}-dbg ivx-navigation-system ${PN}"
-SUMMARY:ivx-navigation-system = "What the bundle brings for the navigation: what it may read of the vehicle, the maps' disk, and the folder of those that a person loads"
+SUMMARY:ivx-navigation-system = "What the bundle brings for the navigation: what it may read of the vehicle, the maps' disk, the folder of those that a person loads, and the way to the ground station's"
 FILES:ivx-navigation-system = "${sysconfdir}/ivx/vehicle/ivx-navigation.scope ${systemd_system_unitdir}/data-maps.mount \
                                ${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules \
-                               ${nonarch_libdir}/tmpfiles.d/ivx-navigation-maps.conf"
+                               ${nonarch_libdir}/tmpfiles.d/ivx-navigation-maps.conf \
+                               ${systemd_system_unitdir}/ivx-navigation-maps.socket ${systemd_system_unitdir}/ivx-navigation-maps@.service"
+SYSTEMD_PACKAGES = "ivx-navigation-system"
+SYSTEMD_SERVICE:ivx-navigation-system = "ivx-navigation-maps.socket"
 # Whose a list of maps is, it asks the tool that the marketplace asks too
 RDEPENDS:ivx-navigation-system = "mender-artifact"
 FILES:${PN} = "${datadir}/ivx/plugins/navigation ${libexecdir}/ivx/navigation ${nonarch_libdir}/theia/tree.d/ivx-navigation.json \
