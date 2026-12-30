@@ -9,3 +9,19 @@ ExecStart=/usr/libexec/ivx/ivx-plugind --assets map --user ivx-navigation
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
+# It is root for the station's helper alone, which has the car's token. It writes nothing itself; the helper has its lock in that one folder.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=-/run/ivx-update-own
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# the program waits 90 s for the helper
+RuntimeMaxSec=95
+TasksMax=32
+MemoryMax=256M
+LimitCORE=0
