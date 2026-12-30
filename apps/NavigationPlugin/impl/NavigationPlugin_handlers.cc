@@ -800,6 +800,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
         Maps::Places places;
         places.disk = s.disk;
         places.own = params.str("own_maps", places.own);
+        places.depot = params.str("maps_depot", places.depot);
         places.market = params.str("maps_market", places.market);
         places.trust = params.str("maps_trust", places.trust);
         places.tool = params.str("maps_tool", places.tool);
@@ -818,7 +819,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             signals(), [this](const std::string& words) { log().info(words.c_str()); });  // of the connection, never a value
         rt::post_info(*this, "car");
     }
-    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.2", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.3", ivx::plugin::Model};
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
 }

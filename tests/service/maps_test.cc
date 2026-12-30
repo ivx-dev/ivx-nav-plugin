@@ -10,6 +10,7 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/un.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -97,7 +98,7 @@ struct Server {
     struct How { size_t cut = 0; int status = 0; std::string to; int slow = 0; bool parts = true; };   // cut: after so many bytes; slow: ms for 64 kB
     std::map<std::string, std::string> files;
     std::map<std::string, How> how;
-    std::vector<std::string> asked;                    // "/file from"
+    std::vector<std::string> asked, asked_whole;       // "/file from"; as it was asked
     std::mutex mutex;
     int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0), port = 0;
     std::thread thread;
@@ -117,7 +118,7 @@ struct Server {
         std::string in;
         char b[4096];
         for (ssize_t k; in.find("\r\n\r\n") == in.npos && (k = read(c, b, sizeof b)) > 0;) in.append(b, size_t(k));
-        const std::string path = in.substr(4, in.find(' ', 4) - 4);
+        std::string path = in.substr(4, in.find(' ', 4) - 4);
         const size_t range = in.find("Range: bytes=");
         How h;
         std::string body;
@@ -125,7 +126,9 @@ struct Server {
         bool there = false;
         {
             const std::lock_guard lock(mutex);
-            h = how[path];
+            h = how[path];                             // of a link, with its number; its file is there without
+            asked_whole.push_back(path);
+            path = path.substr(0, path.find('?'));
             if (range != in.npos && h.parts) from = std::strtoul(in.c_str() + range + 13, nullptr, 10);
             asked.push_back(path + " " + std::to_string(from));
             there = files.count(path);
@@ -152,6 +155,42 @@ struct Server {
 };
 
 static Server* server;
+
+// What the car's software answers of the ground station's depot (ivx-hmi market/README.md, --assets): a line there, a line back.
+struct Station {
+    std::string catalogue;                             // the answer to "catalog"; empty: it hangs up
+    std::string why;                                   // of a link: it is refused for this
+    std::vector<std::string> asked;                    // "NAME VERSION FILE"
+    int links = 0;
+    std::mutex mutex;
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    std::thread thread;
+    explicit Station(const std::string& at) {
+        sockaddr_un a{};
+        a.sun_family = AF_UNIX;
+        at.copy(a.sun_path, sizeof a.sun_path - 1);
+        CHECK(!bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof a) && !listen(fd, 8));
+        thread = std::thread([this] { for (int c; (c = accept4(fd, nullptr, nullptr, SOCK_CLOEXEC)) >= 0; close(c)) serve(c); });
+    }
+    ~Station() { shutdown(fd, SHUT_RDWR), thread.join(), close(fd); }
+    void serve(int c) {
+        std::string in, out;
+        for (char b; (in.empty() || in.back() != '\n') && read(c, &b, 1) == 1;) in += b;
+        const auto word = [&](const std::string& key) { const size_t at = in.find("\"" + key + "\": \""); return at == in.npos ? "" : in.substr(at + key.size() + 5, in.find('"', at + key.size() + 5) - at - key.size() - 5); };
+        {
+            const std::lock_guard lock(mutex);
+            if (word("do") == "catalog") out = catalogue;
+            else if (asked.push_back(word("name") + " " + word("version") + " " + word("file")); !why.empty()) out = "{\"done\": false, \"why\": \"" + why + "\", \"said\": \"no\"}";
+            else out = "{\"done\": true, \"url\": \"" + server->url("/depot/" + word("file") + "?link=" + std::to_string(++links)) + "\", \"ca\": \"\"}";
+        }
+        out += "\n";
+        if (out.size() > 1) (void)!send(c, out.data(), out.size(), MSG_NOSIGNAL);
+    }
+    void says(const std::string& what) { const std::lock_guard lock(mutex); catalogue = what; }
+    void refuses(const std::string& what) { const std::lock_guard lock(mutex); why = what; }
+    int made() { const std::lock_guard lock(mutex); return links; }
+    std::vector<std::string> since(size_t n) { const std::lock_guard lock(mutex); return {asked.begin() + long(n), asked.end()}; }
+};
 
 // What the list says of a package, from the .json that maps/package.py wrote; `more` replaces of it.
 static std::string entry(const std::string& name, std::vector<std::pair<std::string, std::string>> more = {}) {
@@ -184,7 +223,7 @@ static void load(const std::string& which) { CHECK(region<NavMapLoad>(which) == 
 
 static void run(const char* program, const std::string& disk, const std::string& folder, int free = 1) {
     const std::string config = tmp + "/navigation.json";
-    write(config, "{ \"package\": \"system.navigation\", \"nodes\": { \"navigation_plugin\": { \"maps\": \"" + disk + "\", \"own_maps\": \"" + folder + "\", \"maps_market\": \"" + tmp + "/maps.json\", \"maps_trust\": \"" + tmp +
+    write(config, "{ \"package\": \"system.navigation\", \"nodes\": { \"navigation_plugin\": { \"maps\": \"" + disk + "\", \"own_maps\": \"" + folder + "\", \"maps_depot\": \"" + tmp + "/depot.sock\", \"maps_market\": \"" + tmp + "/maps.json\", \"maps_trust\": \"" + tmp +
                       "/trust\", \"maps_tool\": \"" + tmp + "/tool\", \"maps_free_mb\": " + std::to_string(free) + ", \"maps_again_ms\": 100 } } }");
     setenv("THEIA_CONFIG", config.c_str(), 1);
     process = fork();
@@ -489,35 +528,127 @@ esac
     std::puts("PASS MP-14 it is used with the maps that it fits, over a new start, and not with a newer one; the map stays as it was; it is removed with the last that it fits");
     end();
 
+    // ---- The change-over. Until the station's depot has answered, the list goes on: no socket was there until now, and here it says that there is none.
+    Station depot(tmp + "/depot.sock");
+    const std::string none = "{\"done\": false, \"why\": \"no_depot\", \"said\": \"no\"}", away = "{\"done\": false, \"why\": \"refused\", \"said\": \"no\"}";
+    depot.says(none);
+    run(program.c_str(), "/nowhere", own), fix(59.9110, 10.7300);
+    offer(list({entry("town-2026-01-01")}));
+    CHECK(look() == NAV_MAPS_NO_PROBLEM && is("town") == NAV_MAP_OFFERED && is("village") == NAV_MAP_UNKNOWN);
+    offer(list({entry("village-2026-01-01")}));
+    from = its.count();
+    for (const std::string& answer : {away, std::string(), std::string("no JSON"), std::string("{}"), std::string("{\"done\": true}"), std::string("{\"done\": true, \"assets\": {}}")}) {
+        depot.says(answer);
+        CHECK(look() == NAV_MAPS_NOT_REACHED && is("town") == NAV_MAP_OFFERED && its.count() == from && !fs::exists(own + "/.depot.json"));
+    }
+    // An asset, as the depot has it, and its small signed file with the server.
+    const auto asset = [&](const std::string& name, std::vector<std::pair<std::string, std::string>> its_own = {}, std::vector<std::pair<std::string, std::string>> its_signed = {}, const std::string& key = "OURS", std::string called = "") {
+        const std::string said = entry(name, its_own), field = [&] { return std::string(name.find("-search-") == name.npos ? "map" : "search"); }();
+        const auto of = [&](const std::string& what) { const size_t at = said.find("\"" + what + "\": ") + what.size() + 4; return said.substr(at, said.find_first_of(",\n}", at) - at); };
+        const std::string is = of("region").substr(1, of("region").size() - 2) + (field == "map" ? "" : "-search"), version = of("version").substr(1, of("version").size() - 2);
+        std::string digits;
+        for (char c : version) if (std::isdigit(c)) digits += c;
+        const std::string file = "maps-" + digits + "-" + is;
+        its.file("/depot/" + file + ".mender", key + "\nivx-maps\n" + (called.empty() ? file : called) + "\n{\"schema\": 2, \"maps\": [" + (field == "map" ? entry(name, its_signed) : "") + "], \"searches\": [" + (field == "map" ? "" : entry(name, its_signed)) + "]}");
+        its.file("/depot/" + name + ".ivxmap", text(packages + "/" + name + ".ivxmap"));
+        return "{\"schema\": 1, \"kind\": \"map\", \"name\": \"" + is + "\", \"version\": \"" + version + "\", \"machine\": \"any\", \"state\": \"released\", \"about\": {\"part\": \"" + field + "\", \"region\": " + of("region") +
+               ", \"name\": " + of("name") + ", \"unpacked\": " + of("unpacked") + ", \"attribution\": " + of("attribution") + (field == "map" ? "" : ", \"fits\": [\"2025-01-01\", \"2026-01-01\"]") +
+               "}, \"signed\": {\"file\": \"" + file + ".mender\"}, \"blob\": {\"file\": " + of("file") + ", \"size\": " + of("size") + ", \"sha256\": " + of("sha256") + "}}";
+    };
+    const auto says = [&](const std::vector<std::string>& assets) {
+        std::string all;
+        for (const auto& a : assets) all += (all.empty() ? "" : ", ") + a;
+        depot.says("{\"done\": true, \"assets\": [" + all + "]}");
+        return look();
+    };
+    CHECK(says({asset("town-2026-01-01"), asset("town-2026-02-02"), "7", "{}", "{\"about\": {}, \"blob\": {}}", asset("village-2026-01-01", {{"sha256", "\"x\""}})}) == NAV_MAPS_NO_PROBLEM);
+    CHECK(is("town") == NAV_MAP_OFFERED && std::string(one("town").version) == "2026-02-02" && std::string(one("town").name) == "Town" && is("village") == NAV_MAP_UNKNOWN && maps().map_count == 1);
+    CHECK(its.count() == from && !fs::exists(own + "/.index.json") && maps().listed && !maps().list_until[0]);
+    for (const std::string& answer : {none, away}) {                         // and from now on the list counts for nothing, over a new start too
+        depot.says(answer);
+        CHECK(look() == NAV_MAPS_NOT_REACHED && is("town") == NAV_MAP_OFFERED && its.count() == from);
+    }
+    end(), run(program.c_str(), "/nowhere", own), fix(59.9110, 10.7300);
+    CHECK(std::string(one("town").version) == "2026-02-02" && look() == NAV_MAPS_NOT_REACHED && its.count() == from);
+    std::puts("PASS MP-15 without a depot the signed list goes on; once the depot has answered only that counts; what is wrong in an answer is passed over, and one that is none changes nothing");
+
+    // ---- What the depot says is nobody's signature: the small signed file has to say the same, and before anything of the map is loaded.
+    const auto refused = [&] { from = its.count(); load("town"); return wait([] { return idle(NAV_MAPS_REFUSED); }) && its.count() == from + 1 && !fs::exists(own + "/.loading") && !fs::exists(own + "/.look") && inside() == ""; };
+    CHECK(says({asset("town-2026-01-01", {}, {}, "SOMEBODY")}) == NAV_MAPS_NO_PROBLEM && refused());
+    CHECK(says({asset("town-2026-01-01", {}, {}, "OURS", "maps-20260101")}) == NAV_MAPS_NO_PROBLEM && refused());                 // a list, or another's: not this map's
+    CHECK(says({asset("town-2026-01-01", {}, {}, "OURS", "maps-20260101-village")}) == NAV_MAPS_NO_PROBLEM && refused());
+    const std::string zeros = "\"" + std::string(64, '0') + "\"";
+    for (const auto& [key, value] : std::vector<std::pair<std::string, std::string>>{{"sha256", zeros}, {"size", "5"}, {"unpacked", "1000"}, {"file", "\"other.ivxmap\""}, {"region", "\"village\""}, {"version", "\"2026-01-02\""}})
+        CHECK(says({asset("town-2026-01-01", {}, {{key, value}})}) == NAV_MAPS_NO_PROBLEM && refused());
+    its.file("/depot/maps-20260101-town.mender", "OURS\nivx-maps\nmaps-20260101-town\n" + list({entry("town-2026-01-01")}));      // of the list's schema
+    CHECK(refused());
+    std::puts("PASS MP-16 a map of the depot is loaded only when the fleet's key has signed the same of it: its name, version, size and sums");
+
+    // ---- Loaded by links: a new one after each break, and when one has run out.
+    CHECK(says({asset("town-2026-01-01")}) == NAV_MAPS_NO_PROBLEM);
+    const int first = depot.made();
+    const auto link = [&](int n) { return "/depot/town-2026-01-01.ivxmap?link=" + std::to_string(first + n); };
+    its.set(link(2), {5u << 20, 0, "", 0, true}), its.set(link(3), {0, 403, "", 0, true}), its.set(link(4), {3u << 20, 0, "", 0, true});
+    from = its.count();
+    load("town");
+    CHECK(wait([] { return is("town") == NAV_MAP_HERE; }) && found("old lib") == "Old Library" && !fs::exists(own + "/.look"));
+    asked = its.since(from);
+    const std::string blob = "/depot/town-2026-01-01.ivxmap ";
+    CHECK(asked.size() == 5 && asked[0] == "/depot/maps-20260101-town.mender 0" && asked[1] == blob + "0" && asked[2] == blob + std::to_string(5 << 20) && asked[3] == asked[2] && asked[4] == blob + std::to_string(8 << 20));
+    CHECK(depot.since(depot.asked.size() - 5) == std::vector<std::string>({"town 2026-01-01 maps-20260101-town.mender", "town 2026-01-01 town-2026-01-01.ivxmap", "town 2026-01-01 town-2026-01-01.ivxmap", "town 2026-01-01 town-2026-01-01.ivxmap",
+                                                                         "town 2026-01-01 town-2026-01-01.ivxmap"}));
+    // Ended in the middle: at the next start the signed file is looked at once more, and it goes on from the last mark.
+    CHECK(says({asset("town-2026-01-01"), asset("village-2026-01-01"), asset("town-search-2026-01-20")}) == NAV_MAPS_NO_PROBLEM);
+    for (int n = 1; n < 40; ++n) its.set("/depot/village-2026-01-01.ivxmap?link=" + std::to_string(depot.made() + n), {0, 0, "", 40, true});
+    load("village");
+    CHECK(wait([] { return one("village").percent > 85; }));
+    end();
+    from = its.count();
+    depot.refuses("refused");
+    run(program.c_str(), "/nowhere", own), fix(59.9110, 10.7300);
+    CHECK(wait([] { return maps().problem == NAV_MAPS_NOT_REACHED; }) && is("village") == NAV_MAP_LOADING && its.count() == from);
+    depot.refuses("");
+    CHECK(wait([] { return is("village") == NAV_MAP_HERE; }));
+    asked = its.since(from);
+    CHECK(asked.size() == 2 && asked[0] == "/depot/maps-20260101-village.mender 0" && std::stoul(asked[1].substr(asked[1].find(' '))) >= 4000000);
+    // The search alone; and what the depot does not offer any more.
+    CHECK(search<NavMapLoad>("town") == PLUGIN_OK && wait([] { return std::string(one("town").search) == "2026-01-20"; }) && found("old lib") == "Newer Library");
+    CHECK(depot.since(depot.asked.size() - 2) == std::vector<std::string>({"town-search 2026-01-20 maps-20260120-town-search.mender", "town-search 2026-01-20 town-search-2026-01-20.ivxmap"}));
+    CHECK(region<NavMapRemove>("village") == PLUGIN_OK);
+    depot.refuses("not_offered");
+    load("village");
+    CHECK(wait([] { return idle(NAV_MAPS_NOT_THERE); }) && region<NavMapRemove>("village") == PLUGIN_OK && region<NavMapRemove>("town") == PLUGIN_OK && inside() == "");
+    std::puts("PASS MP-17 a map, and a search alone, of the depot: a new link after each break and when one has run out; over a new start it goes on; one that is not offered any more is said");
+    end();
+
     const std::string log = text(tmp + "/log");
     for (const char* secret : {"59.9", "10.7", "60.9", "Library"}) CHECK(log.find(secret) == std::string::npos);
     std::printf("PASS MP-11 no position and no place in its %zu bytes of log\n", log.size());
-    // And what a person did with the maps, by region: each line once, in this order.
-    const auto of = [&](const char* region, const char* version, uint64_t size) { return "map " + std::string(region) + " " + version + ", " + std::to_string((size + (1 << 20) - 1) >> 20) + " MB: "; };
-    const std::string a = of("town", "2026-01-01", town.size()), b = of("village", "2026-01-01", village.size()), c = of("town", "2026-02-02", later.size());
+    // And what a person did with the maps, by their day alone: each line once, in this order.
+    const std::string a = "map of 2026-01-01: ", c = "map of 2026-02-02: ";
     std::vector<std::string> lines;
     std::istringstream in(log);
     for (std::string line; std::getline(in, line);)
-        if (const size_t at = line.find("[#navigation_plugin] map "); at != line.npos) lines.push_back(line.substr(at + 21));
+        if (const size_t at = line.find("[#navigation_plugin] map of "); at != line.npos) lines.push_back(line.substr(at + 21));
     const auto has = [&](size_t from, const std::vector<std::string>& these) {
         for (size_t i = 0; i < these.size(); ++i)
             if (from + i >= lines.size() || lines[from + i] != these[i]) return std::fprintf(stderr, "line %zu is not '%s'\n%s", from + i, these[i].c_str(), log.c_str()), false;
         return true;
     };
     CHECK(has(0, {a + "failed: ended", a + "begun"}));
-    CHECK(std::count(lines.begin(), lines.end(), a + "waits and tries again: not_reached") >= 1 && std::count(lines.begin(), lines.end(), a + "done") == 4);
+    CHECK(std::count(lines.begin(), lines.end(), a + "waits and tries again: not_reached") >= 1 && std::count(lines.begin(), lines.end(), a + "done") == 7);
     const auto at = [&](const std::string& line, size_t from = 0) { return size_t(std::find(lines.begin() + long(std::min(from, lines.size())), lines.end(), line) - lines.begin()); };
-    CHECK(has(at(a + "done"), {a + "done", b + "begun", b + "done", c + "begun", c + "failed: broken"}));
+    CHECK(has(at(a + "done"), {a + "done", a + "begun", a + "done", c + "begun", c + "failed: broken"}));
     for (const char* why : {"broken", "no_room", "not_there", "refused"}) CHECK(at(c + "failed: " + why) < lines.size());
     const size_t stopped = at(c + "stopped", at(c + "failed: refused"));
     CHECK(has(stopped, {c + "stopped", c + "goes on", c + "done"}));
-    // The older one goes when the newer is there; then what the person removes. Their size is that on the car.
-    const auto removed = [&](const std::string& start) { return std::count_if(lines.begin(), lines.end(), [&](const auto& l) { return l.rfind(start, 0) == 0 && l.size() > 11 && l.substr(l.size() - 11) == "MB: removed"; }); };
-    CHECK(removed("map town 2026-01-01, ") == 4 && removed("map town 2026-02-02, ") == 2 && removed("map village 2026-01-01, ") == 1);
-    for (const char* its : {"search town 2026-03-03, 1 MB: failed: no_fit", "search town 2026-01-16, 1 MB: failed: broken", "search town 2026-01-20, 1 MB: done", "search town 2026-01-20, 1 MB: removed"})
+    // The older one goes when the newer is there; then what the person removes.
+    const auto removed = [&](const std::string& of) { return std::count(lines.begin(), lines.end(), of + "removed"); };
+    CHECK(removed(a) == 7 && removed(c) == 2);
+    for (const char* its : {"search of 2026-03-03: failed: no_fit", "search of 2026-01-16: failed: broken", "search of 2026-01-20: done", "search of 2026-01-20: removed"})
         CHECK(log.find(std::string("[#navigation_plugin] ") + its) != std::string::npos);
-    for (const char* never : {"127.0.0.1", "192.0.2.", "http", ".ivxmap"}) CHECK(log.find(never) == std::string::npos);
-    std::puts("PASS MP-12 a map that is loaded: begun, done, failed and why, removed, by its region and size, and no address");
+    for (const char* never : {"127.0.0.1", "192.0.2.", "http", ".ivxmap", "town", "village", " MB", "depot"}) CHECK(log.find(never) == std::string::npos);
+    std::puts("PASS MP-12 a map that is loaded: begun, done, failed and why, removed, by its day; no region, no size and no address");
     std::fflush(stdout);
     std::_Exit(0);
 }

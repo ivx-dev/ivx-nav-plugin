@@ -2,6 +2,7 @@
 // else, on a thread of its own, and only after a person pressed: `look` and `load` are the two.
 #pragma once
 
+#include "impl/Depot.hh"
 #include "impl/Index.hh"
 #include "impl/Router.hh"
 
@@ -39,6 +40,7 @@ public:
     struct Places {
         std::string disk = "/data/maps/current";      // one map (maps/disk.sh)
         std::string own = "/data/ivx-maps";           // the plugin's: made by the car's software, or it is missing
+        std::string depot = "/run/ivx-navigation-maps.sock";   // Depot.hh; brought by the car's software
         std::string market = "/etc/ivx/maps.json", trust = "/security-zone/trust/release", tool = "mender-artifact";
         uint64_t free = uint64_t(1) << 30;            // bytes that stay free there at every moment: others live on that disk
         std::function<bool(const std::string&)> reads;   // whether the search in this folder can be used (Search.hh, searchable)
@@ -62,7 +64,7 @@ public:
     };
 
     // `changed` is called on its thread: something of now() or here() is another.
-    // `said`: a line for the log, of a map that a person loads (false: it went wrong). It has the region's id, its version and size, and never an address.
+    // `said`: a line for the log, of a map that a person loads (false: it went wrong). It has its day and what became of it: no region, no size, no address.
     using Said = std::function<void(bool well, const std::string& line)>;
     Maps(Places places, std::function<void()> changed, Said said);
     ~Maps();                                          // within half a second; what is loading goes on at the next start
@@ -90,13 +92,17 @@ private:
     void lookNow(std::unique_lock<std::mutex>& lock);
     void loadNow(std::unique_lock<std::mutex>& lock);
     void finish(std::unique_lock<std::mutex>& lock, Why why, bool keep);
-    void say(const std::string& region, const std::string& version, uint64_t size, const char* what, Why why = Why::None, bool part = false) const;
+    void say(const std::string& version, const char* what, Why why = Why::None, bool part = false) const;
+    bool depot() const;                               // the station's depot has answered this car once
+    Why listNow(Index& index, uint64_t had);
+    std::optional<Why> provenNow(Part& part, const std::function<bool()>& given_up);
     void tidy();                                      // the searches that are no map's any more go
     bool keepPart();
     bool away(const std::string& path);
     std::string at(const char* name) const { return m_places.own + "/" + name; }
 
     const Places m_places;
+    const Depot m_depot{m_places.depot};
     const std::function<void()> m_changed;
     const Said m_said;
     mutable std::mutex m_mutex;

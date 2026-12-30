@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <csignal>
 #include <ctime>
@@ -83,7 +84,36 @@ std::optional<std::string> run(const std::vector<std::string>& what) {
     return !late && WIFEXITED(is) && WEXITSTATUS(is) == 0 ? std::optional(said) : std::nullopt;
 }
 
+// One entry of a list; none: it is not as it must be.
+std::optional<Offer> offer(const Json& one, bool part) {
+    if (!one.IsObject()) return std::nullopt;
+    Offer o{text(one, "region"), text(one, "name"), text(one, "version"), text(one, "file"), text(one, "url"), text(one, "sha256"), text(one, "attribution"),
+            number(one, "size"), number(one, "unpacked"), {}};
+    constexpr uint64_t Most = uint64_t(1) << 40;
+    if (!isRegion(o.region) || !isVersion(o.version) || !words(o.name, 47) || !words(o.attribution, 95)) return std::nullopt;
+    if (!std::regex_match(o.file, std::regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")) || !std::regex_match(o.sha256, std::regex("[0-9a-f]{64}"))) return std::nullopt;
+    if (!o.url.empty() && (o.url.rfind("https://", 0) != 0 || o.url.size() > 500 || !words(o.url, 500))) return std::nullopt;
+    if (!o.size || o.size > Most || !o.unpacked || o.unpacked > Most) return std::nullopt;
+    if (!part) return o;
+    const auto fits = one.FindMember("fits");
+    if (fits == one.MemberEnd() || !fits->value.IsArray() || fits->value.Empty() || fits->value.Size() > 16) return std::nullopt;
+    for (const auto& version : fits->value.GetArray()) {
+        if (!version.IsString() || !isVersion(version.GetString())) return std::nullopt;
+        o.fits.push_back(version.GetString());
+    }
+    return o;
+}
+
 }  // namespace
+
+std::string Offer::signed_there() const {
+    std::string digits;
+    std::copy_if(version.begin(), version.end(), std::back_inserter(digits), [](unsigned char c) { return std::isdigit(c); });
+    return "maps-" + digits + "-" + name_there();
+}
+bool Offer::same(const Offer& o) const {
+    return region == o.region && version == o.version && file == o.file && sha256 == o.sha256 && size == o.size && unpacked == o.unpacked && fits == o.fits;
+}
 
 const Offer* Index::find(const std::string& region, bool part) const {
     for (const auto& one : part ? searches : maps)
@@ -116,13 +146,13 @@ Market market(const std::string& file) {
     return isServer(m.server) ? m : Market{};
 }
 
-bool parse(const std::string& json, Index& index) {
+bool parse(const std::string& json, Index& index, bool one_alone) {
     rapidjson::Document all;
-    if (all.Parse<rapidjson::kParseIterativeFlag>(json.c_str(), json.size()).HasParseError() || !all.IsObject() || number(all, "schema") != 1) return false;
+    if (all.Parse<rapidjson::kParseIterativeFlag>(json.c_str(), json.size()).HasParseError() || !all.IsObject() || number(all, "schema") != (one_alone ? 2 : 1)) return false;
     Index made;
     made.number = number(all, "number");
     made.valid_until = text(all, "valid_until");
-    if (!made.number || !std::regex_match(made.valid_until, std::regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))) return false;
+    if (!one_alone && (!made.number || !std::regex_match(made.valid_until, std::regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")))) return false;
     if (const auto at = all.FindMember("hosts"); at != all.MemberEnd()) {
         if (!at->value.IsArray()) return false;
         for (const auto& one : at->value.GetArray()) {
@@ -136,31 +166,44 @@ bool parse(const std::string& json, Index& index) {
         if (maps == all.MemberEnd() || !maps->value.IsArray() || maps->value.Size() > 64) return false;
         std::set<std::string> seen;
         for (const auto& one : maps->value.GetArray()) {
-            if (!one.IsObject()) return false;
-            Offer o{text(one, "region"), text(one, "name"), text(one, "version"), text(one, "file"), text(one, "url"), text(one, "sha256"), text(one, "attribution"),
-                    number(one, "size"), number(one, "unpacked")};
-            constexpr uint64_t Most = uint64_t(1) << 40;
-            if (!isRegion(o.region) || !seen.insert(o.region).second || !isVersion(o.version) || !words(o.name, 47) || !words(o.attribution, 95)) return false;
-            if (!std::regex_match(o.file, std::regex("[A-Za-z0-9][A-Za-z0-9._-]{0,99}")) || !std::regex_match(o.sha256, std::regex("[0-9a-f]{64}"))) return false;
-            if (!o.url.empty() && (o.url.rfind("https://", 0) != 0 || o.url.size() > 500 || !words(o.url, 500))) return false;
-            if (!o.size || o.size > Most || !o.unpacked || o.unpacked > Most) return false;
-            if (part) {
-                const auto fits = one.FindMember("fits");
-                if (fits == one.MemberEnd() || !fits->value.IsArray() || fits->value.Empty() || fits->value.Size() > 16) return false;
-                for (const auto& version : fits->value.GetArray()) {
-                    if (!version.IsString() || !isVersion(version.GetString())) return false;
-                    o.fits.push_back(version.GetString());
-                }
-            }
-            (part ? made.searches : made.maps).push_back(std::move(o));
+            auto o = offer(one, part);
+            if (!o || !seen.insert(o->region).second) return false;
+            (part ? made.searches : made.maps).push_back(std::move(*o));
         }
+    }
+    if (one_alone && made.maps.size() + made.searches.size() != 1) return false;
+    index = std::move(made);
+    return true;
+}
+
+bool catalogue(const std::string& json, Index& index) {
+    rapidjson::Document all;
+    if (all.Parse<rapidjson::kParseIterativeFlag>(json.c_str(), json.size()).HasParseError() || !all.IsObject()) return false;
+    const auto assets = all.FindMember("assets");
+    if (assets == all.MemberEnd() || !assets->value.IsArray()) return false;
+    Index made;
+    made.depot = true, made.number = 1;
+    for (auto& one : assets->value.GetArray()) {
+        if (!one.IsObject() || !one.HasMember("about") || !one["about"].IsObject() || !one.HasMember("blob") || !one["blob"].IsObject()) continue;
+        Json its(one["about"], all.GetAllocator());       // as the signed file says it: what it is, and the package's file
+        its.RemoveMember("url");
+        its.AddMember("version", one.HasMember("version") ? one["version"] : Json().Move(), all.GetAllocator());
+        for (const char* key : {"file", "size", "sha256"})
+            if (one["blob"].HasMember(key)) its.AddMember(rapidjson::StringRef(key), one["blob"][key], all.GetAllocator());
+        const bool part = text(its, "part") == "search";
+        auto o = offer(its, part);
+        if (!o || o->name_there() != text(one, "name") || text(one, "kind") != "map") continue;
+        auto& of = part ? made.searches : made.maps;
+        const auto had = std::find_if(of.begin(), of.end(), [&](const Offer& at) { return at.region == o->region; });
+        if (had == of.end() && of.size() < 64) of.push_back(std::move(*o));
+        else if (had != of.end() && o->version > had->version) *had = std::move(*o);
     }
     index = std::move(made);
     return true;
 }
 
 // As ivx-bundle's `opened` (meta-ivx-emu): signed by one of the fleet's two keys, of this kind, called as such a list is; only then its payload is looked at.
-std::string opened(const std::string& file, const std::string& trust, const std::string& tool, const std::string& work) {
+std::string opened(const std::string& file, const std::string& trust, const std::string& tool, const std::string& work, const std::string& called) {
     bool ours = false;
     for (const char* key : {"/release.pem", "/spare.pem"}) {
         struct stat is {};
@@ -175,7 +218,7 @@ std::string opened(const std::string& file, const std::string& trust, const std:
         const std::string line = says->substr(at, end - at);
         at = end + 1;
         if (line.rfind("  - Type: ", 0) == 0) ++kinds, kind = line == "  - Type: ivx-maps";
-        if (line.rfind("  Name: ", 0) == 0) ++names, name = std::regex_match(line, std::regex("  Name: maps-20[0-9]+"));
+        if (line.rfind("  Name: ", 0) == 0) ++names, name = called.empty() ? std::regex_match(line, std::regex("  Name: maps-20[0-9]+")) : line == "  Name: " + called;
     }
     if (kinds != 1 || names != 1 || !kind || !name || !run({tool, "dump", "--files", work, file})) return {};
     struct stat is {};

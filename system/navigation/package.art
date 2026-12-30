@@ -315,7 +315,8 @@ node atomic NavigationPlugin {
     params {
         maps: string = "/data/maps/current"     // the bundle on the unit (maps/build.sh)
         own_maps: string = "/data/ivx-maps"     // the loaded ones; the car's software makes it (yocto/, ivx-navigation-system)
-        maps_market: string = "/etc/ivx/maps.json"              // {"server": "https://..."}: where the list is
+        maps_depot: string = "/run/ivx-navigation-maps.sock"    // who has the ground station's maps and links to them (yocto/, ivx-navigation-system)
+        maps_market: string = "/etc/ivx/maps.json"              // {"server": "https://..."}: where the list is, while the station has none
         maps_trust: string = "/security-zone/trust/release"     // the keys that sign it, as the marketplace's listing
         maps_tool: string = "mender-artifact"
         maps_free_mb: uint32 = 1024             // what stays free beside them at every moment

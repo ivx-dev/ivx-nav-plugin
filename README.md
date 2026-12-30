@@ -51,8 +51,12 @@ The panel `Maps` (`qml/Maps.qml`, the node `maps` of the plugin's own menu; with
 the server has, and loads, stops, removes and chooses. The view holds nothing: it draws `NavMaps` and sends wishes (`Maps`, `MapsLook`, `MapLoad`, `MapStop`,
 `MapRemove`, `MapChoose` in `package.art`); `maps_change` in the state says when to read again.
 
-- **Nothing is fetched before a press**: neither the list nor a map. A request says nothing of the car: the address of the file, and `ivx-navigation` as who asks.
-- **The server** is the car's to name, `/etc/ivx/maps.json`: `{"server": "https://…", "ca": "/a/file.pem"}`, `ca` if it is not a public one; `http://` for a private address alone.
+- **Nothing is fetched before a press**: neither the list nor a map. A request of ours says nothing of the car: the address of the file, and `ivx-navigation` as who asks.
+- **From the ground station's depot** (theia-depot, `docs/depot.md`). The navigation has no token of the car's and gets none: `ivx-plugind` (ivx-hmi `market/README.md`, `--assets map`)
+  gives it, over a socket that is its user's alone (`Depot.hh`), the catalogue and links for ten minutes. The catalogue is nobody's signature: a wrong entry is passed over, and before anything
+  of a map is loaded its small file `maps-<day>-NAME.mender` is, signed by the fleet's key, and has to say the same region, version, size, sums and file. Each try and each going on asks for a new link.
+- **Until a station has a depot** the signed list goes on, as below. Once the depot has answered (`.depot.json` is there) the list counts for nothing: `Maps::depot()`, one place, which goes when every station has one.
+- **The list's server** is the car's to name, `/etc/ivx/maps.json`: `{"server": "https://…", "ca": "/a/file.pem"}`, `ca` if it is not a public one; `http://` for a private address alone.
 - **The list**, `maps.mender`, is a Mender artifact as the marketplace's listing, signed by the same key (`/security-zone/trust/release/release.pem` or `spare.pem`), of type
   `ivx-maps`, called `maps-20…`, with `maps.json` in it. One with a lower number than the last is refused; past `valid_until` it is shown and nothing new is loaded from it.
 - **A package**, `REGION-VERSION.ivxmap`, is unpacked while it comes, so that it never needs room twice, into `/data/ivx-maps/.loading`. A break: it goes on by itself from where
@@ -65,9 +69,10 @@ the server has, and loads, stops, removes and chooses. The view holds nothing: i
   "Update", only while such a map is on the car or on its disk. It comes as a map does and is looked at as one; its index is opened too. Then it is laid beside the map, in one
   step, as `.search-REGION-VERSION`, and is used with the versions of the map that it `fits`. The map's files are not touched; where anything is wrong, the search is the one
   before. It goes with the last map that it fits. A plugin from before 0.4.1 sees neither the entry in the list (`searches`) nor the folder, and uses the map's own search.
+- **The log** has a map's day and what became of it: no region, no size, no address, for they say where the car is driven.
 - **The folder** `/data/ivx-maps` comes with `ivx-navigation-system`, in a bundle. Without it the panel says that the car's software must be updated first.
 
-To make one, and the list, for a server of plain files:
+To make one, and the list, for a server of plain files (for the depot, theia-depot `tools/asset.py map` makes the small files of it):
 
 ```sh
 maps/package.py pack /path/to/romania -o out                                          # a folder of maps/build.sh, or of the maps' disk

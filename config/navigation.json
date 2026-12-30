@@ -4,6 +4,7 @@
     "navigation_plugin": {
       "maps": "/data/maps/current",
       "own_maps": "/data/ivx-maps",
+      "maps_depot": "/run/ivx-navigation-maps.sock",
       "maps_market": "/etc/ivx/maps.json",
       "maps_trust": "/security-zone/trust/release",
       "maps_tool": "mender-artifact",
@@ -14,6 +15,7 @@
     "process": {
       "maps": "/data/maps/current",
       "own_maps": "/data/ivx-maps",
+      "maps_depot": "/run/ivx-navigation-maps.sock",
       "maps_market": "/etc/ivx/maps.json",
       "maps_trust": "/security-zone/trust/release",
       "maps_tool": "mender-artifact",

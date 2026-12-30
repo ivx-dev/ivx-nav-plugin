@@ -111,9 +111,10 @@ size_t taken(char* data, size_t, size_t n, void* self) {
     return n;
 }
 
-// One request, which follows nothing: `moved` says where it is sent. `from`: only what is after it.
+// One request, which follows nothing: `moved` says where it is sent. `from`: only what is after it. `ca`: a file of whom it trusts. `pem`: these
+// certificates, and then nobody else.
 Got get(const std::string& url, uint64_t from, uint64_t limit, const std::string& ca, const std::function<bool()>& given_up,
-        const std::function<bool(const char*, size_t, bool)>& to) {
+        const std::function<bool(const char*, size_t, bool)>& to, const std::string& pem = "") {
     static const CURLcode once = curl_global_init(CURL_GLOBAL_DEFAULT);
     (void)once;
     const std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
@@ -136,6 +137,11 @@ Got get(const std::string& url, uint64_t from, uint64_t limit, const std::string
     curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_TIME, 20L);
     if (from) curl_easy_setopt(curl.get(), CURLOPT_RANGE, range.c_str());
     if (!ca.empty()) curl_easy_setopt(curl.get(), CURLOPT_CAINFO, ca.c_str());
+    if (!pem.empty()) {
+        curl_blob only{const_cast<char*>(pem.data()), pem.size(), CURL_BLOB_NOCOPY};
+        if (curl_easy_setopt(curl.get(), CURLOPT_CAINFO_BLOB, &only) != CURLE_OK) return {};
+        curl_easy_setopt(curl.get(), CURLOPT_CAPATH, nullptr);
+    }
     curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, taken);
     curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &take);
     if (curl_multi_add_handle(multi.get(), curl.get()) != CURLM_OK) return {};
@@ -183,13 +189,15 @@ struct Maps::Part {
     Offer offer;
     std::vector<std::string> hosts;
     std::string address;
+    bool depot = false;                               // of the depot: no address, a link for each time
+    bool proven = false;                              // and its small signed file has said the same, to this process
     bool going = true;
     std::unique_ptr<Unpacker> to;
     uint64_t marked = 0;
 
     std::string written() const {
         std::ostringstream out;
-        out << "region " << offer.region << "\nname " << offer.name << "\nversion " << offer.version << "\nsha256 " << offer.sha256 << "\naddress " << address
+        out << "region " << offer.region << "\nname " << offer.name << "\nversion " << offer.version << "\nsha256 " << offer.sha256 << "\n" << (depot ? "depot " + offer.file : "address " + address)
             << "\nsize " << offer.size << "\nunpacked " << offer.unpacked << "\ngoing " << going << "\n";
         for (const auto& version : offer.fits) out << "fits " << version << "\n";
         for (const auto& host : hosts) out << "host " << host << "\n";
@@ -207,6 +215,7 @@ struct Maps::Part {
             if (key == "version") p->offer.version = is;
             if (key == "sha256") p->offer.sha256 = is;
             if (key == "address") p->address = is;
+            if (key == "depot") p->depot = true, p->offer.file = is;
             if (key == "size") p->offer.size = std::strtoull(is.c_str(), nullptr, 10);
             if (key == "unpacked") p->offer.unpacked = std::strtoull(is.c_str(), nullptr, 10);
             if (key == "going") p->going = is == "1";
@@ -214,7 +223,7 @@ struct Maps::Part {
             if (key == "host") p->hosts.push_back(is);
         }
         const auto& o = p->offer;
-        return isRegion(o.region) && isVersion(o.version) && o.size && o.unpacked && o.sha256.size() == 64 && !p->address.empty() ? std::move(p) : nullptr;
+        return isRegion(o.region) && isVersion(o.version) && o.size && o.unpacked && o.sha256.size() == 64 && (p->depot ? !o.file.empty() : !p->address.empty()) ? std::move(p) : nullptr;
     }
 };
 
@@ -222,7 +231,7 @@ Maps::Maps(Places places, std::function<void()> changed, Said said) : m_places(s
     m_now.folder = ::access(m_places.own.c_str(), R_OK | W_OK | X_OK) == 0;
     ::umask(027);   // the map is drawn by the System UI, whose group the folder has (yocto/, ivx-navigation-maps.conf): it reads what is laid there
     if (m_now.folder) {
-        parse(text(at(".index.json")), m_now.index);
+        depot() ? catalogue(text(at(".depot.json")), m_now.index) : parse(text(at(".index.json")), m_now.index);
         m_part = Part::read(text(at(".loading/part")));
         if (m_part) {
             const auto& o = m_part->offer;
@@ -285,7 +294,7 @@ void Maps::tidy() {
     const auto maps = here();
     const auto all = searches();
     for (const auto& one : all)
-        if (std::none_of(maps.begin(), maps.end(), [&](const auto& map) { return searchFor(all, map) == &one; }) && away(one.path)) say(one.region, one.version, one.size, "removed", Why::None, true);
+        if (std::none_of(maps.begin(), maps.end(), [&](const auto& map) { return searchFor(all, map) == &one; }) && away(one.path)) say(one.version, "removed", Why::None, true);
 }
 
 Maps::Now Maps::now() const {
@@ -307,9 +316,9 @@ bool Maps::choose(const std::string& path) {
     return ::symlink((path.rfind(mine, 0) == 0 ? path.substr(mine.size()) : path).c_str(), next.c_str()) == 0 && ::rename(next.c_str(), link.c_str()) == 0;
 }
 
-void Maps::say(const std::string& region, const std::string& version, uint64_t size, const char* what, Why why, bool part) const {
+void Maps::say(const std::string& version, const char* what, Why why, bool part) const {
     const bool well = why == Why::None;
-    m_said(well, (part ? "search " : "map ") + region + " " + version + ", " + std::to_string((size + (1u << 20) - 1) >> 20) + " MB: " + what + (well ? "" : std::string(": ") + word(why)));
+    m_said(well, (part ? "search of " : "map of ") + version + ": " + what + (well ? "" : std::string(": ") + word(why)));
 }
 
 void Maps::explain(Why why, const std::string& region, bool part) {
@@ -341,15 +350,16 @@ bool Maps::load(const std::string& region, bool part) {
         m_now.why = !m_now.folder ? Why::NoFolder : Why::None;
         if (!m_now.folder) return true;
         if (!same) {
-            const auto no = [&](Why why) { return m_now.why = why, say(offer->region, offer->version, offer->size, "failed", why, part), true; };
-            if (today() > m_now.index.valid_until) return no(Why::Ended);
+            const auto no = [&](Why why) { return m_now.why = why, say(offer->version, "failed", why, part), true; };
+            if (!m_now.index.depot && today() > m_now.index.valid_until) return no(Why::Ended);
             const auto maps = part ? here() : std::vector<MapHere>();
             if (part && std::none_of(maps.begin(), maps.end(), [&](const auto& map) { return SearchHere{region, offer->version, "", offer->fits, 0}.fit(map); })) return no(Why::NoFit);
             auto next = std::make_unique<Part>();
             next->offer = *offer;
             next->hosts = m_now.index.hosts;
-            next->address = offer->url.empty() ? market(m_places.market).server + "/" + offer->file : offer->url;
-            if (next->address.front() == '/') return no(Why::NoServer);
+            next->depot = m_now.index.depot;
+            next->address = next->depot ? "" : offer->url.empty() ? market(m_places.market).server + "/" + offer->file : offer->url;
+            if (!next->depot && next->address.front() == '/') return no(Why::NoServer);
             m_part = std::move(next);
             m_now.loading = Loading{offer->region, offer->name, offer->version, offer->size, 0, part, true, false};
             away(at(".loading"));
@@ -363,7 +373,7 @@ bool Maps::load(const std::string& region, bool part) {
             m_now.why = Why::NotWritten;
         }
         const auto& o = m_part->offer;
-        say(o.region, o.version, o.size, m_now.why != Why::None ? "failed" : same ? "goes on" : "begun", m_now.why, part);
+        say(o.version, m_now.why != Why::None ? "failed" : same ? "goes on" : "begun", m_now.why, part);
     }
     m_wake.notify_all();
     return true;
@@ -396,7 +406,7 @@ bool Maps::drop(const std::string& region, bool part) {
         const std::lock_guard lock(m_mutex);
         if (!m_now.loading || m_now.loading->going || m_now.loading->region != region || m_now.loading->part != part) return false;
         const auto& o = m_part->offer;
-        say(o.region, o.version, m_now.loading->taken, "removed, what had come of it", Why::None, part);
+        say(o.version, "removed, what had come of it", Why::None, part);
         m_part.reset();
         m_now.loading.reset();
         m_now.why = Why::None;
@@ -413,7 +423,7 @@ bool Maps::remove(const MapHere& map) {
         const std::lock_guard lock(m_mutex);
         if (!away(map.path)) return false;
         m_sweep = true;
-        say(map.region, map.version, map.size, "removed");
+        say(map.version, "removed");
         tidy();
     }
     if (chosen() == map.path) choose("");
@@ -456,38 +466,73 @@ void Maps::run() {
     }
 }
 
+// THE CHANGE-OVER (ivx-hmi market/README.md), in this one place: once the station's depot has answered, the signed list counts for nothing. When every
+// station has a depot, this goes with listNow, market(), follow() and a Part's address and hosts.
+bool Maps::depot() const { return ::access(at(".depot.json").c_str(), F_OK) == 0; }
+
 void Maps::lookNow(std::unique_lock<std::mutex>& lock) {
-    const uint64_t had = m_now.index.number;
+    const uint64_t had = m_now.index.depot ? 0 : m_now.index.number;
     lock.unlock();
     Index index;
-    Why why = Why::None;
-    const auto from = market(m_places.market);
-    if (from.server.empty()) why = Why::NoServer;
-    else {
-        const std::string work = at(".look"), file = work + "/maps.mender";
-        gone(work);
-        ::mkdir(work.c_str(), 0750), ::mkdir((work + "/files").c_str(), 0750);
-        std::ofstream out(file, std::ios::binary);
-        const auto got = follow(from.server + "/maps.mender", {}, 0, 4u << 20, from.ca, [this] { return m_ending.load(); },
-                                [&](const char* data, size_t n, bool) { return bool(out.write(data, std::streamsize(n))); });
-        out.close();
-        std::string list;
-        if (got.is == Got::Ours || (got.is == Got::All && !out)) why = Why::NotWritten;
-        else if (got.is != Got::All) why = got.is == Got::Cut ? Why::NotReached : got.is == Got::NotThere ? Why::NotThere : Why::Refused;
-        else if (list = opened(file, m_places.trust, m_places.tool, work + "/files"); !parse(list, index) || index.number < had) why = Why::Refused;
-        else if (!put(at(".index.json"), list)) why = Why::NotWritten;
-        gone(work);
+    Why why = Why::NotReached;
+    const auto said = m_depot.catalogue([this] { return m_ending.load(); });
+    if (said.is == Depot::Is::None && !depot()) why = listNow(index, had);
+    else if (said.is == Depot::Is::Good && catalogue(said.text, index)) {
+        why = put(at(".depot.json"), said.text) ? Why::None : Why::NotWritten;
+        if (why == Why::None) gone(at(".index.json"));
     }
     lock.lock();
     m_now.looking = false;
     m_now.why = why;
     if (why == Why::None) {
-        if (today() > index.valid_until) m_now.why = Why::Ended;
+        if (!index.depot && today() > index.valid_until) m_now.why = Why::Ended;
         m_now.index = std::move(index);
     }
     lock.unlock();
     m_changed();
     lock.lock();
+}
+
+Maps::Why Maps::listNow(Index& index, uint64_t had) {
+    const auto from = market(m_places.market);
+    if (from.server.empty()) return Why::NoServer;
+    const std::string work = at(".look"), file = work + "/maps.mender";
+    gone(work);
+    ::mkdir(work.c_str(), 0750), ::mkdir((work + "/files").c_str(), 0750);
+    std::ofstream out(file, std::ios::binary);
+    const auto got = follow(from.server + "/maps.mender", {}, 0, 4u << 20, from.ca, [this] { return m_ending.load(); },
+                            [&](const char* data, size_t n, bool) { return bool(out.write(data, std::streamsize(n))); });
+    out.close();
+    Why why = Why::None;
+    std::string list;
+    if (got.is == Got::Ours || (got.is == Got::All && !out)) why = Why::NotWritten;
+    else if (got.is != Got::All) why = got.is == Got::Cut ? Why::NotReached : got.is == Got::NotThere ? Why::NotThere : Why::Refused;
+    else if (list = opened(file, m_places.trust, m_places.tool, work + "/files"); !parse(list, index) || index.number < had) why = Why::Refused;
+    else if (!put(at(".index.json"), list)) why = Why::NotWritten;
+    gone(work);
+    return why;
+}
+
+// Of a map of the depot, before anything of it is loaded: does the small file that the fleet's key signed say the same of it? None: it does.
+std::optional<Maps::Why> Maps::provenNow(Part& part, const std::function<bool()>& given_up) {
+    const auto& o = part.offer;
+    const auto link = m_depot.link(o.name_there(), o.version, o.signed_there() + ".mender", given_up);
+    if (link.is != Depot::Is::Good) return link.is == Depot::Is::NotThere ? Why::NotThere : Why::NotReached;
+    const std::string work = at(".look"), file = work + "/map.mender";
+    gone(work);
+    ::mkdir(work.c_str(), 0750), ::mkdir((work + "/files").c_str(), 0750);
+    std::ofstream out(file, std::ios::binary);
+    const auto got = get(link.text, 0, 4u << 20, "", given_up, [&](const char* data, size_t n, bool) { return bool(out.write(data, std::streamsize(n))); }, link.ca);
+    out.close();
+    Index its;
+    std::optional<Why> why;
+    if (got.is == Got::Ours || (got.is == Got::All && !out)) why = Why::NotWritten;
+    else if (got.is != Got::All) why = got.is == Got::Broken ? Why::Refused : Why::NotReached;
+    else if (!parse(opened(file, m_places.trust, m_places.tool, work + "/files", o.signed_there()), its, true) || !(o.part() ? its.searches : its.maps).size() ||
+             !(o.part() ? its.searches : its.maps)[0].same(o)) why = Why::Refused;
+    gone(work);
+    part.proven = !why;
+    return why;
 }
 
 // The loading is over for now. keep: what came stays, for "go on".
@@ -497,7 +542,7 @@ void Maps::finish(std::unique_lock<std::mutex>& lock, Why why, bool keep) {
     m_now.why = why;
     const auto& o = m_part->offer;
     m_now.region = o.region, m_now.part = o.part();
-    say(o.region, o.version, o.size, why != Why::None ? "failed" : keep ? "stopped" : "done", why, o.part());
+    say(o.version, why != Why::None ? "failed" : keep ? "stopped" : "done", why, o.part());
     m_part->to.reset();
     if (keep) {
         m_part->going = m_now.loading->going = m_now.loading->checking = false;
@@ -549,8 +594,13 @@ void Maps::loadNow(std::unique_lock<std::mutex>& lock) {
     };
     Got got;
     got.is = Got::All;
-    if (to->taken() < o.size)
-        got = follow(part.address, part.hosts, to->taken(), o.size, market(m_places.market).ca, given_up, [&](const char* data, size_t n, bool begin) {
+    if (part.depot && !part.proven)
+        if (const auto why = provenNow(part, given_up); why && !given_up()) {
+            if (*why != Why::NotReached) return over(*why, *why != Why::Refused);
+            got.is = Got::Cut;                        // and once more, as after a break
+        }
+    if (to->taken() < o.size && got.is == Got::All && !given_up()) {
+        const auto take = [&](const char* data, size_t n, bool begin) {
             if (begin && to->taken()) {               // a server that knows no parts sends all of it again
                 clean();
                 looked = shown = 0;
@@ -568,7 +618,14 @@ void Maps::loadNow(std::unique_lock<std::mutex>& lock) {
                 m_changed();
             }
             return true;
-        });
+        };
+        if (!part.depot) got = follow(part.address, part.hosts, to->taken(), o.size, market(m_places.market).ca, given_up, take);
+        else if (const auto link = m_depot.link(o.name_there(), o.version, o.file, given_up); link.is != Depot::Is::Good) got.is = link.is == Depot::Is::NotThere ? Got::NotThere : Got::Cut;
+        else {
+            got = get(link.text, to->taken(), o.size, "", given_up, take, link.ca);
+            if (got.is == Got::NotThere || got.is == Got::Refused) got.is = Got::Cut;     // it is the link that is no good, it may have run out: the next one
+        }
+    }
     if (to->full() && !lack) {
         noRoom(o.unpacked - std::min(o.unpacked, to->unpacked()));
         lack = true;
@@ -580,7 +637,7 @@ void Maps::loadNow(std::unique_lock<std::mutex>& lock) {
     if (!to->problem().empty() || long_ || got.is == Got::Broken) return over(Why::Broken, false);
     if (got.is == Got::Cut || (got.is == Got::All && to->taken() < o.size)) {
         lock.lock();                                  // it goes on by itself: the person asked for it
-        if (m_now.why != Why::NotReached) say(o.region, o.version, o.size, "waits and tries again", Why::NotReached, o.part());   // once, however often it is tried
+        if (m_now.why != Why::NotReached) say(o.version, "waits and tries again", Why::NotReached, o.part());   // once, however often it is tried
         m_now.why = Why::NotReached, m_now.region = o.region, m_now.part = o.part();
         m_wait = std::min(m_wait && to->taken() == began ? m_wait * 2 : m_places.again, 60000);
         lock.unlock();
