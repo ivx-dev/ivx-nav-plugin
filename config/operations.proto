@@ -10,6 +10,7 @@ service NavigationSpeech {
     rpc End(NavEnd) returns (NavTripAnswer);
     rpc Save(NavSave) returns (NavTripAnswer);
     rpc Unsave(NavUnsave) returns (NavTripAnswer);
+    rpc Near(NavNearAsk) returns (NavNearIs) { option idempotency_level = NO_SIDE_EFFECTS; }
 }
 
 service NavigationControl {

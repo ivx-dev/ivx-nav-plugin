@@ -268,12 +268,34 @@ message NavSave {                           // no address and not here: where it
 message NavUnsave { string name [max_size:32] }
 message NavTripAnswer { PluginReason reason  NavTrip state }
 
+// How far the car is from a place, and whether it is there. Nothing is guided, saved or shown for it, and it may be asked again and
+// again, in the same words: what they were found to mean is kept in memory for a while, so `choice` is of the answer before.
+message NavNearAsk {
+    string place [max_size:96]
+    string street [max_size:96]
+    string number [max_size:16]
+    string town [max_size:64]
+    uint32 choice                           // which one of `choices` was meant; 0: none was asked about
+}
+message NavNearIs {
+    PluginReason reason                     // REFUSED: not known; `go` and `say` have why
+    NavAble able
+    NavGo go                                // LOOKING, WHICH, NOT_FOUND, NOTHING; NONE: it was found
+    string say [max_size:384]
+    repeated NavChoice choices [max_count:3]
+    string name [max_size:64]
+    string where [max_size:64]
+    string away [max_size:24]               // in a straight line; empty: not known
+    bool there                              // at it: in the town, or by the house
+}
+
 interface clientServer NavigationSpeech {
     operation Trip(in request: NavTripNow) returns NavTrip                      // reads
     operation Go(in request: NavGoTo) returns NavTripAnswer                     // it waits for the search and the way, 1.5 s at most; later the state has the end
     operation End(in request: NavEnd) returns NavTripAnswer
     operation Save(in request: NavSave) returns NavTripAnswer
     operation Unsave(in request: NavUnsave) returns NavTripAnswer
+    operation Near(in request: NavNearAsk) returns NavNearIs                    // reads
 }
 
 interface senderReceiver NavigationEvents  { data NavigationState navigation_state }

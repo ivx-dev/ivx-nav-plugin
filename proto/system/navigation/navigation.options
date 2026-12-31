@@ -66,3 +66,12 @@ system_navigation.NavSave.street   max_size:96
 system_navigation.NavSave.number   max_size:16
 system_navigation.NavSave.town   max_size:64
 system_navigation.NavUnsave.name   max_size:32
+system_navigation.NavNearAsk.place   max_size:96
+system_navigation.NavNearAsk.street   max_size:96
+system_navigation.NavNearAsk.number   max_size:16
+system_navigation.NavNearAsk.town   max_size:64
+system_navigation.NavNearIs.say   max_size:384
+system_navigation.NavNearIs.choices   max_count:3
+system_navigation.NavNearIs.name   max_size:64
+system_navigation.NavNearIs.where   max_size:64
+system_navigation.NavNearIs.away   max_size:24

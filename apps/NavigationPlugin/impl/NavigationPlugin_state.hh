@@ -102,6 +102,11 @@ struct NavigationPluginState {
     // Nina's part.
     Wish wish;
     uint32_t wishes = 0;                               // the finder's tickets
+    struct Sought { std::string words; Where is; };
+    std::vector<Sought> sought;                        // what the last words that NavNearAsk had were found to mean, on this map
+    std::string seeking;                               // and those that are looked for now
+    uint32_t seeks = 0;
+    std::unique_ptr<Worker<Whither, Where>> seeker;    // a finder of its own: a watched place takes no wish's turn
     std::unique_ptr<Worker<Whither, Where>> finder;    // with a connection of its own; none: the tests' stand-ins, which have no map
     std::unique_ptr<ivx::plugin::Attach> nina;
     std::string ninaKnows;                             // of the trip, as she was told last that it changed

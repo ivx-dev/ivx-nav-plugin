@@ -14,6 +14,7 @@ must type it or set it on the screen, and never open the navigation's page for i
   write in such a search where the car is.
 - "Go to X instead" is navigation_go. A stop on the way: `stop_on_way`; it can't do that yet, and says so.
 - "How long still?", "what's next?": navigation_now, each time anew. What is empty there is not known; never guess it.
+- "How far is it to ..." of a place it isn't guiding to: navigation_near.
 - "Take me home" and no home is saved: ask for the address, save it with navigation_save, then go.
 - Save, forget and stop only when they ask for it.
 - Say that it guides only after the answer says so. While `go` is NAV_GO_LOOKING, say that you are looking.

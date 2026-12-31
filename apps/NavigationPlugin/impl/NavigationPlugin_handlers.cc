@@ -637,6 +637,9 @@ void openSearch(NavigationPlugin& node, NavigationPluginState& s) {
     s.finder = std::make_unique<Worker<Whither, Where>>(
         [finder = std::shared_ptr(bundleFinder(path))](const auto& wish, const auto& given_up) { return finder->where(wish, given_up); },
         [&node] { rt::post_info(node, "wished"); });
+    s.sought.clear(), s.seeking.clear();
+    s.seeker = std::make_unique<Worker<Whither, Where>>(
+        [finder = std::shared_ptr(bundleFinder(path))](const auto& wish, const auto& given_up) { return finder->where(wish, given_up); }, [] {});
     if (s.wish.searching) wish(s, NAV_GO_OVERTAKEN, "The map was changed meanwhile. Ask again.");
     if (s.query && !s.found) s.searcher->ask(s.query, {s.searched, valid(s) ? std::optional(s.at) : std::nullopt});
 }
@@ -819,7 +822,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             signals(), [this](const std::string& words) { log().info(words.c_str()); });  // of the connection, never a value
         rt::post_info(*this, "car");
     }
-    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.5", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.6", ivx::plugin::Model};
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
 }
@@ -1147,6 +1150,55 @@ NavTripAnswer NavigationPlugin::handle_call(const NavEnd&, NavigationPluginState
     auto done = tripAnswer(PLUGIN_OK, *this, s);
     put(done.state.say, to.empty() ? "It has stopped." : "Guidance to " + to + " has stopped.");
     return done;
+}
+
+// A town is reached at its edge, more or less; anything else when it can be seen.
+constexpr double InTown = 1500, AtPlace = 300;
+
+NavNearIs NavigationPlugin::handle_call(const NavNearAsk& m, NavigationPluginState& s) {
+    NavNearIs is{};
+    is.able = noMap(s) ? NAV_NO_MAP : valid(s) ? NAV_READY : NAV_NO_POSITION;
+    const auto no = [&](NavGo go, const std::string& say) {
+        is.reason = PLUGIN_REFUSED, is.go = go;
+        put(is.say, say);
+        return is;
+    };
+    const auto of = [&](const Target& to) {
+        is.reason = PLUGIN_OK, is.go = NAV_GO_NONE;
+        put(is.name, to.place.name), put(is.where, to.place.where);
+        if (!valid(s)) return is;
+        const double metres = length(s.at, {to.place.latitude, to.place.longitude});
+        put(is.away, distance(metres));
+        is.there = metres <= (to.settlement ? InTown : AtPlace);
+        return is;
+    };
+    if (!m.street[0] && !m.town[0] && !m.number[0])
+        if (const auto* one = s.named->find(NamedPlaces::called(m.place))) return of(Target{one->place, -1, false, one->name});
+    if (noMap(s) || !s.seeker) return no(NAV_GO_NO_WAY, NoMap);
+    const std::string words = std::string(m.place) + '\n' + m.street + '\n' + m.number + '\n' + m.town;
+    const auto known = [&] { return std::find_if(s.sought.begin(), s.sought.end(), [&](const auto& k) { return k.words == words; }); };
+    if (known() == s.sought.end()) {
+        if (m.choice && s.seeking != words) return no(NAV_GO_NOTHING, "That choice isn't there any more. Which place?");
+        if (s.seeking != words) s.seeker->ask(++s.seeks, whither(s, m.place, m.street, m.number, m.town)), s.seeking = words;
+        s.seeker->await(Patience);
+        auto done = s.seeker->take();
+        if (!done || done->first != s.seeks) return no(NAV_GO_LOOKING, "It is still being looked for. Ask once more.");
+        s.seeking.clear();
+        if (s.sought.size() >= 16) s.sought.erase(s.sought.begin());
+        s.sought.push_back({words, std::move(done->second)});
+    }
+    const Where& w = known()->is;
+    if (m.choice) return m.choice <= w.found.size() ? of(w.found[m.choice - 1]) : no(NAV_GO_NOTHING, "That choice isn't there any more. Which place?");
+    if (w.is == Where::Is::Clear) return of(w.found[0]);
+    if (w.is == Where::Is::Nothing) return no(NAV_GO_NOTHING, "No place was said. Which one?");
+    for (const auto& c : w.found) {
+        if (is.choices_count == std::size(is.choices)) break;
+        auto& one = is.choices[is.choices_count++];
+        one.choice = is.choices_count;
+        put(one.name, c.place.name), put(one.where, c.place.where);
+        if (c.away >= 0) put(one.away, distance(c.away));
+    }
+    return no(w.is == Where::Is::NoTown || w.is == Where::Is::NotThere ? NAV_GO_NOT_FOUND : NAV_GO_WHICH, question(w));
 }
 
 // `say` has what was saved, or why nothing was.

@@ -162,6 +162,7 @@ answer ends it. On the screen the preview and the start stay apart; what a perso
 |---|---|
 | `navigation_go` | a town, an address in its parts or whole, a sight, a shop, a kind of place near the car or near the destination, a saved name, "the last one", one of the choices |
 | `navigation_now` | where to, how far and how long still, when it arrives, the next turn; the saved names |
+| `navigation_near` | how far the car is from a place, in a straight line, and whether it is there: in the town (1.5 km), or 300 m from anything else. It guides nowhere, and is asked again and again: with it Nina notices that a place is reached, for a wish that waits for it |
 | `navigation_stop`, `navigation_save`, `navigation_forget` | the guidance ends; a place under a name (an address, `here`, or where it is guiding to); one forgotten |
 
 - **`say`** in the answer is what she tells: "To Strada Victoriei 14, Turda: 45 kilometres, about 40 minutes, there at 19:40.", always with the place's name as the map

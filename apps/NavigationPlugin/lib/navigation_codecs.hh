@@ -181,6 +181,14 @@ THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavSave)
 #define THEIA_CODEC_system_navigation_NavUnsave
 THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavUnsave)
 #endif
+#ifndef THEIA_CODEC_system_navigation_NavNearAsk
+#define THEIA_CODEC_system_navigation_NavNearAsk
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavNearAsk)
+#endif
+#ifndef THEIA_CODEC_system_navigation_NavNearIs
+#define THEIA_CODEC_system_navigation_NavNearIs
+THEIA_DECLARE_REMOTE_CODEC(system_navigation_NavNearIs)
+#endif
 
 // FC-wide enum aliases — the enum TYPE and each VALUE inside the FC namespace, so
 // impl code writes the readable `NavPhase` / `NAV_PHASE_UNKNOWN`

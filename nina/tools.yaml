@@ -32,6 +32,19 @@ tools:
       How the trip stands: where it is guiding to, how far and how long still, when it arrives, the next turn; the saved places' names
       and the last destination.
     deadline_ms: 1000
+  - name: navigation_near
+    request: NavNearAsk
+    reply: NavNearIs
+    description: >-
+      How far the car is from a place, in a straight line, and whether it is there now. It guides nowhere. For "how far is it to ..."
+      of a place that it isn't guiding to.
+    fields:
+      place: {description: "a town, sight, shop, or a saved place's name; just as the person said it. Not for an address"}
+      street: {description: "of an address: the street, without the number"}
+      number: {description: "of an address: the house number"}
+      town: {description: "the town or village it is in, if the person said one"}
+      choice: {description: "the number of one of `choices`, after a question, with the same words again"}
+    deadline_ms: 3000
   - name: navigation_stop
     request: NavEnd
     reply: NavTripAnswer

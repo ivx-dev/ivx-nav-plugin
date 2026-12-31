@@ -80,6 +80,8 @@ using NavTripAnswer = system_navigation_NavTripAnswer;
 using NavEnd = system_navigation_NavEnd;
 using NavSave = system_navigation_NavSave;
 using NavUnsave = system_navigation_NavUnsave;
+using NavNearAsk = system_navigation_NavNearAsk;
+using NavNearIs = system_navigation_NavNearIs;
 
 
 
@@ -291,6 +293,9 @@ public:
                                             NavigationPluginState& s);
 
     NavTripAnswer handle_call(const NavUnsave& req,
+                                            NavigationPluginState& s);
+
+    NavNearIs handle_call(const NavNearAsk& req,
                                             NavigationPluginState& s);
 
 

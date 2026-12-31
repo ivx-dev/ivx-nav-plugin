@@ -69,6 +69,16 @@ static NavTripAnswer save(const Keep& k) {
 static NavPlaceIs place(const std::string& id) { NavPlaceAsk m{}; put(m.place, id); return ask<NavPlaceIs>(m); }
 static NavTripAnswer forget(const std::string& name) { NavUnsave m{}; put(m.name, name); return ask<NavTripAnswer>(m); }
 
+static NavNearIs near(const To& to) {
+    NavNearAsk m{};
+    put(m.place, to.place), put(m.street, to.street), put(m.number, to.number), put(m.town, to.town);
+    m.choice = to.choice;
+    auto is = ask<NavNearIs>(m);
+    for (int i = 0; i < 20 && is.go == NAV_GO_LOOKING; ++i) is = ask<NavNearIs>(m);
+    CHECK((is.reason == PLUGIN_OK) == (is.go == NAV_GO_NONE));
+    return is;
+}
+
 // Her words, the clock's as @.
 static std::string words(const NavTrip& t) { return std::regex_replace(std::string(t.say), std::regex("[0-9]{2}:[0-9]{2}"), "@"); }
 // `sentence`: what the person says. `like`: how her answer goes on, as an expression.
@@ -238,6 +248,31 @@ int main(int, char** argv) {
     CHECK(ask<NavigationAnswer>(all).reason == PLUGIN_OK && !trip().last[0]);       // cleared on the screen, it is gone for her too
     SAY("To the last one.", go({"last one"}), NAV_GO_NOT_SAVED, "There is no last place.*");
     std::puts("PASS SP-02 home, work and the last one: saved, found again after a start, forgotten");
+
+    // ---- How far from a place, and whether it is there: nothing is guided for it, and it may be asked again and again.
+    {
+        fix(60.2, 10.1);
+        go({"Turda"});
+        const uint32_t route = now().route_revision;
+        const auto far = near({"Cluj-Napoca"});
+        CHECK(far.reason == PLUGIN_OK && !far.there && std::string(far.name) == "Cluj-Napoca" && std::strstr(far.away, "kilometres"));
+        CHECK(!near({"Turda"}).there);
+        fix(60.45, 10.15);                                            // some 5 km from it
+        CHECK(!near({"Turda"}).there);
+        fix(60.41, 10.15);                                            // about 1.1 km: in the town
+        CHECK(near({"Turda"}).there && near({"Turda"}).there && !near({"Cluj-Napoca"}).there);
+        const auto house = near({"", "Strada Victoriei", "14", "Turda"});      // a house is not reached with its town
+        CHECK(house.reason == PLUGIN_OK && std::string(house.name) == "Strada Victoriei 14" && !house.there);
+        const auto home = near({"my home"});
+        CHECK(home.reason == PLUGIN_OK && !home.there && home.away[0]);
+        CHECK(near({"Xyzzyqw"}).go == NAV_GO_NOT_FOUND && near({"Xyzzyqw"}).say[0]);
+        CHECK(near({"Xyzzyqw", "", "", "", 3}).go == NAV_GO_NOTHING && near({"Turda", "", "", "", 3}).reason == PLUGIN_REFUSED);
+        CHECK(near({"", "Strada Neauzita", "", "", 1}).go == NAV_GO_NOTHING);           // a choice of nothing that was asked
+        CHECK(now().phase == NAV_GUIDING && now().route_revision == route && trip().go != NAV_GO_LOOKING);
+        fix(60.4, 10.15);
+        stopped();
+        std::puts("PASS SP-04 how far from a place, and there or not: nothing is guided, and the way goes on");
+    }
 
     // ---- A finger on the screen, and what never leaves.
     NavPreviewAsk p{};
