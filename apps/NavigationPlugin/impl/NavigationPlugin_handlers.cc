@@ -68,7 +68,7 @@ constexpr double LeftIt = 50;     // metres beside it: the way is left,
 constexpr auto LeftFor = std::chrono::seconds(3);   // after this long,
 constexpr double Since = 50;      // and as many metres from where the last way was asked for: a car that stands gets no new ones
 constexpr uint32_t Back = 50;     // metres behind the furthest that it was: it has turned round, and drives the way backwards
-constexpr double LeftThere = 100; // metres from the place it arrived at: it has left it, and arrived is over
+constexpr double LeftThere = 100; // metres from where the car stood when it arrived: it has left, and arrived is over
 constexpr double OnTheWay = 40;   // metres beside it, and still on it
 
 // The tests' way: along the first road to the destination's longitude, then along the second to it.
@@ -155,9 +155,10 @@ void plan(NavigationPluginState& s, const system_navigation_NavPlace& to, bool a
 // Of a valid fix alone: the progress, and the prompt of what comes within reach. An expired fix moves nothing.
 void advance(NavigationPluginState& s) {
     if (!valid(s)) return;
-    // Arrived lasts while the car is at the place. Driven away (a second drive of a replayed route, 1 Jan 2027), the card
-    // and the page show the map again, one phase for both; nobody's guidance starts by itself.
-    if (s.arrived && length(s.at, Point{s.route.to.latitude, s.route.to.longitude}) > LeftThere) s.arrived = false;
+    // Arrived lasts while the car is where it arrived. Driven away (a second drive of a replayed route, 1 Jan 2027), the
+    // card and the page show the map again, one phase for both; nobody's guidance starts by itself. Measured from where
+    // the car stood, not from the destination's own place: a house or a park may be far from the road that ends there.
+    if (s.arrived && length(s.at, s.arrivedAt) > LeftThere) s.arrived = false;
     if (s.resume && !s.planning) return plan(s, system_navigation_NavPlace(*s.resume), true);
     if (waits(s) && !s.planning) plan(s, system_navigation_NavPlace(s.preview.to), false);
     if (!s.guiding) return;
@@ -177,6 +178,7 @@ void advance(NavigationPluginState& s) {
     s.furthest = std::max(s.furthest, s.travelled);
     if (s.route.metres - s.travelled <= Near) {
         s.arrived = true;
+        s.arrivedAt = s.at;
         s.guiding = false;
         s.goesOn->keep("");
         s.prompts.clear();

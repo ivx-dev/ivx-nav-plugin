@@ -205,6 +205,16 @@ int main(int, char** argv) {
     CHECK(s.phase == NAV_BROWSING && !s.destination[0] && !s.has_next && prompt().reason == PLUGIN_NO_SUCH);
     std::puts("PASS NV-06 driven away from where it arrived: arrived ends, nothing is guided, the place again says nothing");
 
+    // ---- NV-07. Measured from where the car arrived, not from the destination's own place (revisor, 1 Jan 2027: a house
+    // or a park far from the road that ends there would end arrived at once). Arrived 45 m beside the line's end; 60 m
+    // on it is some 105 m from the bakery itself, and still arrived; 110 m from where it arrived, no more.
+    CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_OK && done(search("bakery")) == PLUGIN_OK && preview("bakery") == PLUGIN_OK);
+    CHECK(start(now().preview) == PLUGIN_OK && now().phase == guiding);
+    CHECK(fix(59.9110, 10.7600, 30000) == PLUGIN_OK && fix(59.9299, 10.7608, 30000) == PLUGIN_OK && now().phase == NAV_ARRIVED);
+    CHECK(fix(59.9299, 10.76188, 30000) == PLUGIN_OK && now().phase == NAV_ARRIVED);
+    CHECK(fix(59.9299, 10.76277, 30000) == PLUGIN_OK && now().phase == NAV_BROWSING);
+    std::puts("PASS NV-07 arrived beside the destination: it lasts while the car is where it arrived, not by the place's own point");
+
     const auto same = now().stamp.revision;
     CHECK(fix(91, 10, 1000) == PLUGIN_INVALID && fix(59, 181, 1000) == PLUGIN_INVALID && fix(59, 10, 0) == PLUGIN_INVALID);
     CHECK(fix(59, 10, 60001) == PLUGIN_INVALID && remote(true, 0) == PLUGIN_INVALID && done(999) == PLUGIN_REFUSED);
@@ -273,7 +283,7 @@ int main(int, char** argv) {
         const size_t at = line.find("[#navigation_plugin] NAV_");
         if (at != line.npos) phases += line.substr(at + 25) + " ";
     }
-    if (phases != "PREVIEW GUIDING BROWSING PREVIEW BROWSING PREVIEW GUIDING ARRIVED BROWSING PREVIEW GUIDING ") {
+    if (phases != "PREVIEW GUIDING BROWSING PREVIEW BROWSING PREVIEW GUIDING ARRIVED BROWSING PREVIEW GUIDING ARRIVED BROWSING PREVIEW GUIDING ") {
         std::fprintf(stderr, "phases: %s\n%s", phases.c_str(), all.c_str());
         return 1;
     }

@@ -83,6 +83,7 @@ struct NavigationPluginState {
     system_navigation_NavPlace asked{};
     system_navigation_NavProblem problem = system_navigation_NavProblem_NavProblem_NAV_NO_PROBLEM;
     bool guiding = false, arrived = false;
+    Point arrivedAt{};  // where the car stood when it arrived
     // Beside the way, or on it backwards: since when, and from where the last one was asked for.
     std::optional<Clock::time_point> beside;
     Point plannedFrom;
