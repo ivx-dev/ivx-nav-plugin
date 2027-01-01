@@ -45,6 +45,8 @@ target_link_libraries(NavigationView PRIVATE navigationitems)
 target_compile_definitions(navigationitems PRIVATE NAVIGATION_VERSION="/${version}")
 target_link_options(NavigationView PRIVATE "-Wl,-rpath,$ORIGIN")
 install(TARGETS navigationitems LIBRARY DESTINATION ${CMAKE_INSTALL_DATADIR}/ivx/plugins/navigation/view/${CMAKE_SYSTEM_PROCESSOR}/${version})
+# The licences of what it is built from, in its own folder: one place lays them, for the image and for a package alike.
+install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY_LICENSES.md DESTINATION ${CMAKE_INSTALL_DATADIR}/ivx/plugins/navigation)
 
 # IVI Core loads a module's Simple.qml and Full.qml by itself, as roots with its `model` (ivi-core/README.md): ours are Panel, Pane and Card.
 foreach(root Simple Full)

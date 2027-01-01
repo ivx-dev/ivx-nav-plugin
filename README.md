@@ -248,6 +248,25 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `maps/package.py` | a region's package and the list of maps, for the server |
 | `maps/gpx.py` | a way written as a drive (GPX with times), for the emulator's simulator to play |
 
+## Its package
+
+What the image's recipe makes of it as `ivx-plugin-navigation` (the plugin's own places; not `ivx-navigation-system`, which a bundle
+brings), made with the [ivx-sdk](https://github.com/ivx-dev/ivx-sdk) that belongs to the car's software, and not signed: the fleet's
+release key signs it when it is published to its depot. `NAV_SOURCES` is the folder of the nine sources named in
+`cmake/plugin.cmake`, at the versions `MODULE.bazel` pins (Bazel's own fetch of them will do). All folders are whole paths:
+
+```sh
+packaging/package.sh SDK/environment-setup-corei7-64-agl-linux "$PWD" /path/to/ivx-hmi /path/to/build \
+    navigation VERSION corei7_64 x86_64 "$(cat packaging/needs)" /path/to/out \
+    -DNAV_SOURCES=/path/to/nav-sources "-DIVX_NAVIGATION_VEHICLE=$(cat packaging/vehicle)" \
+    --scope="$PWD/yocto/recipes-ivx/ivx-plugin-navigation/files/ivx-navigation.scope"
+```
+
+For the Raspberry Pi 4: `environment-setup-aarch64-agl-linux` and `aarch64 aarch64`. `VERSION` is `plugin.yaml`'s. ivx-hmi is the
+commit that `MODULE.bazel` names, and it must have `vehicle/link`'s search for Protobuf's own files (`d744caa` or later).
+`packaging/needs` is what the car must have, by the image's package names; `packaging/vehicle` is the recipe's
+`IVX_NAVIGATION_VEHICLE`; `--scope` gives the package its rights, the same word as the image's (`ivx-plugin-rights(navigation.…)`).
+
 ## In an image
 
 `yocto/` is a layer with one recipe, `ivx-plugin-navigation`. The image names it, and the commits `SRCREV_own` (this repository) and

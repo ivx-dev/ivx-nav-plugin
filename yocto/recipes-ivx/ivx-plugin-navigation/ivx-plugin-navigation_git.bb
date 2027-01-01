@@ -51,7 +51,6 @@ do_install:append() {
     install -m 0644 ${UNPACKDIR}/ivx-navigation-maps.socket ${UNPACKDIR}/ivx-navigation-maps@.service ${D}${systemd_system_unitdir}/
     install -D -m 0644 ${UNPACKDIR}/90-ivx-maps.rules ${D}${nonarch_base_libdir}/udev/rules.d/90-ivx-maps.rules
     install -D -m 0644 ${UNPACKDIR}/ivx-navigation-maps.conf ${D}${nonarch_libdir}/tmpfiles.d/ivx-navigation-maps.conf
-    install -D -m 0644 ${S}/THIRD_PARTY_LICENSES.md ${D}${datadir}/ivx/plugins/navigation/THIRD_PARTY_LICENSES.md
 }
 
 # The plugin's package comes from the marketplace too, so it has files in the plugin's own places alone. What it may read of the vehicle,

@@ -1,0 +1,1 @@
+IVX_VEHICLE_BROKER=127.0.0.1:55555;IVX_VEHICLE_BROKER_CA=/etc/kuksa-val/CA.pem;IVX_VEHICLE_BROKER_NAME=localhost;IVX_VEHICLE_BROKER_TOKEN=/etc/ivx/vehicle/ivx-navigation.token
