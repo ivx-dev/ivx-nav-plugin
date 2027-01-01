@@ -193,6 +193,18 @@ int main(int, char** argv) {
     CHECK(fix(59.9299, 10.7600, 30000) == PLUGIN_OK && now().phase == NAV_ARRIVED && prompt().reason == PLUGIN_NO_SUCH);
     std::puts("PASS NV-01 there: arrived, and nothing more is said");
 
+    // ---- NV-06. Driven away from where it arrived, and there again (the owner, 1 Jan 2027: a second drive of a replayed
+    // route, and folded, the card said "you have arrived" while the map drove). Arrived ends once the car has left the
+    // place; nobody's guidance starts by itself; the place reached again says nothing.
+    CHECK(fix(59.9295, 10.7600, 30000) == PLUGIN_OK && now().phase == NAV_ARRIVED);  // some 45 m on: still there
+    CHECK(fix(59.9280, 10.7600, 30000) == PLUGIN_OK);                                // some 210 m away: it has left
+    s = now();
+    CHECK(s.phase == NAV_BROWSING && !s.destination[0] && !s.has_next && prompt().reason == PLUGIN_NO_SUCH);
+    CHECK(fix(59.9299, 10.7600, 30000) == PLUGIN_OK);                                // the same place again
+    s = now();
+    CHECK(s.phase == NAV_BROWSING && !s.destination[0] && !s.has_next && prompt().reason == PLUGIN_NO_SUCH);
+    std::puts("PASS NV-06 driven away from where it arrived: arrived ends, nothing is guided, the place again says nothing");
+
     const auto same = now().stamp.revision;
     CHECK(fix(91, 10, 1000) == PLUGIN_INVALID && fix(59, 181, 1000) == PLUGIN_INVALID && fix(59, 10, 0) == PLUGIN_INVALID);
     CHECK(fix(59, 10, 60001) == PLUGIN_INVALID && remote(true, 0) == PLUGIN_INVALID && done(999) == PLUGIN_REFUSED);
