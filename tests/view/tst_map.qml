@@ -160,6 +160,46 @@ TestCase {
         fuzzyCompare(pane.map.canvas.vehicle.x, 455, 2)
         mouseClick(findChild(pane, "view")); mouseClick(findChild(pane, "farther"))
     }
+    // How often the map is drawn: each picture of it is dear on the car's board (README.md, "How often the map is drawn").
+    function at(metres) { return { phase: "guiding", fix: "valid", latitude: 59.915 + metres / 111320, longitude: 10.74, heading: 0 } }
+    function driven() {
+        const map = createTemporaryObject(maps, test, { style: pane.map.style, state: at(0), route: [[59.915, 10.74], [59.925, 10.74]] })
+        tryCompare(map.canvas, "loaded", true, 10000)
+        map.zoomBy(17 - map.level)
+        tryCompare(map.canvas, "zoom", 17); tryCompare(map.canvas, "moving", false, 3000)
+        let last = -1
+        tryVerify(() => { const same = last === map.canvas.drawn; last = map.canvas.drawn; wait(300); return same }, 10000, "it is never at rest")
+        return map
+    }
+    function test_a_car_that_stands_is_not_drawn_again() {
+        const map = driven(), before = map.canvas.drawn
+        for (let i = 0; i < 10; ++i) { map.state = Object.assign(at(0), { remaining_s: i }); wait(100) }   // the same place, told again
+        compare(map.canvas.drawn - before, 0)
+        verify(!map.canvas.moving)
+    }
+    function test_a_drive_is_drawn_thirty_times_a_second_at_most() {
+        const map = driven(), before = map.canvas.drawn, begun = Date.now()
+        for (let i = 1; i <= 10; ++i) { map.state = at(4 * i); wait(200) }        // 20 m/s, five places a second: 90 pixels a second
+        const drawn = map.canvas.drawn - before, seconds = (Date.now() - begun) / 1000
+        verify(drawn <= 30 * seconds + 2, drawn + " pictures in " + seconds + " s")
+        verify(drawn >= 10 * seconds, drawn + " pictures in " + seconds + " s: that is no even movement")
+    }
+    function test_a_slow_car_is_drawn_when_it_is_seen_to_move() {
+        const map = driven(), before = map.canvas.drawn
+        for (let i = 1; i <= 10; ++i) { map.state = at(0.05 * i); wait(200) }     // half a metre in all: 2.4 pixels
+        const drawn = map.canvas.drawn - before
+        verify(drawn >= 3 && drawn <= 10, drawn + " pictures")
+    }
+    // A hand took the map away: the vehicle moves over a map that stands.
+    function test_a_map_that_does_not_follow_is_not_drawn() {
+        const map = driven()
+        map.canvas.drag(Qt.point(80, 0))
+        wait(500)
+        const before = map.canvas.drawn, y = map.canvas.vehicle.y
+        for (let i = 1; i <= 5; ++i) { map.state = at(4 * i); wait(200) }
+        tryVerify(() => map.canvas.vehicle.y < y - 40, 3000, "the vehicle went on")
+        compare(map.canvas.drawn - before, 0)
+    }
     function test_nothing_is_asked_of_the_network() { 
         drive.metres = 2000
         tryCompare(pane.map.canvas, "moving", false, 3000)
