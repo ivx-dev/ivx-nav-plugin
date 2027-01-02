@@ -27,6 +27,10 @@ constexpr double Beat = 1000.0 / 30;    // ms: each second picture of a screen o
 constexpr double Quick = 1000.0 / 60;   // ms, on the way back to the vehicle
 constexpr qint64 Early = 25;            // ms at least after the last picture, by whomever that was asked for
 constexpr qint64 Fade = 100;            // ms, for what the map draws for itself beside the movement: names that come and go
+// Degrees. Nearer than zoom 15 our tiles (of zoom 14) are stretched, and MapLibre 4.0 then takes the names of every picture for new ones and
+// works out anew which of them have room, unless the map is tilted: then every 0.3 s, as elsewhere (render_orchestrator.cpp,
+// placementUpdatePeriodOverride). A tilt of this much moves nothing by a tenth of a pixel.
+constexpr double Hair = 0.01;
 constexpr double Seen = 0.5;            // pixels of the screen: a movement of less is not drawn, it waits for the next
 
 QString read(const QString& style) { return style.isEmpty() || style.startsWith('{') ? style : navigation::style(style); }
@@ -267,7 +271,7 @@ void MapCanvas::camera() {
     m_map->setMargins(QMarginsF(std::max(0., x), std::max(0., y), std::max(0., -x), std::max(0., -y)).toMargins());
     QMapLibre::CameraOptions to;
     to.zoom = m_zoom;
-    to.pitch = m_pitch;
+    to.pitch = std::max(Hair, m_pitch);
     if (m_follow && m_placed) {
         const double away = m_backSince.isValid() ? std::max(0.0, 1 - double(m_backSince.elapsed()) / Back) : 0;
         to.center = QVariant::fromValue(QMapLibre::Coordinate(m_shown.latitude + m_awayLatitude * away, m_shown.longitude + m_awayLongitude * away));
