@@ -836,7 +836,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             if (judged->exchange(is) != is) rt::post_info(*this, "parked");
         });
     }
-    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.9", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.10", ivx::plugin::Model};
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
 }
