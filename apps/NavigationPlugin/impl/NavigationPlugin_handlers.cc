@@ -828,7 +828,7 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             signals(), [this](const std::string& words) { log().info(words.c_str()); });  // of the connection, never a value
         rt::post_info(*this, "car");
     }
-    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.7", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.8", ivx::plugin::Model};
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
 }
