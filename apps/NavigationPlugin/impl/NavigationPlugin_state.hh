@@ -2,6 +2,7 @@
 
 #include "Attach.h"
 #include "Broker.h"
+#include "CarWatch.h"
 #include "Kept.h"
 #include "impl/Maps.hh"
 #include "impl/Places.hh"
@@ -11,6 +12,7 @@
 #include "impl/Worker.hh"
 #include "lib/navigation_codecs.hh"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -93,7 +95,9 @@ struct NavigationPluginState {
     uint32_t routeRevision = 0, travelled = 0, furthest = 0;  // furthest: that it has been on this route
     std::vector<Waiting> prompts;
     std::set<std::pair<uint32_t, uint32_t>> prompted;  // route revision, manoeuvre
-    // The car, as its stand-in told it.
+    // Whether the car is parked. With a Databroker: State Management's word, and nobody else's. Without: as the stand-in told it.
+    std::shared_ptr<std::atomic<bool>> judged;         // the watch writes it, on a thread of its own
+    std::unique_ptr<ivx::CarWatch> watch;
     bool parked = false;
     Clock::time_point parkedUntil;
     // A remote display.

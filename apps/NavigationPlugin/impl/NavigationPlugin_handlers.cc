@@ -123,7 +123,8 @@ std::pair<uint32_t, double> along(const Route& r, Point p, double was) {  // and
 bool valid(const NavigationPluginState& s) { return s.fixed && Clock::now() < s.fixUntil; }
 // A place to look at, asked for without a position: its route is made at the first one.
 bool waits(const NavigationPluginState& s) { return s.preview.number && s.preview.manoeuvres.empty(); }
-bool parked(const NavigationPluginState& s) { return s.parked && Clock::now() < s.parkedUntil; }
+// With the vehicle's signals it is State Management's word, as it is now: no expiry, for the watch says at once what it does not know.
+bool parked(const NavigationPluginState& s) { return s.judged ? s.judged->load() : s.parked && Clock::now() < s.parkedUntil; }
 bool remote(const NavigationPluginState& s) { return s.remote && Clock::now() < s.remoteUntil; }
 const system_navigation_NavManoeuvre* next(const NavigationPluginState& s) {
     for (const auto& m : s.route.manoeuvres)
@@ -398,7 +399,7 @@ void arm(NavigationPlugin& node, NavigationPluginState& s) {  // at the next mom
     auto when = Clock::time_point::max();
     if (valid(s)) when = std::min(when, s.fixUntil);
     if (remote(s)) when = std::min(when, s.remoteUntil);
-    if (parked(s)) when = std::min(when, s.parkedUntil);
+    if (!s.judged && parked(s)) when = std::min(when, s.parkedUntil);
     for (const auto& w : s.prompts) when = std::min(when, w.until);
     if (told(s)) when = std::min(when, s.wish.until);
     if (when >= s.checkAt) return;  // one comes before that, and looks again
@@ -827,8 +828,15 @@ void NavigationPlugin::init(NavigationPluginState& s) {
             ivx::vehicle::Broker::To{address, set("IVX_VEHICLE_BROKER_CA"), set("IVX_VEHICLE_BROKER_NAME"), set("IVX_VEHICLE_BROKER_TOKEN"), ""},
             signals(), [this](const std::string& words) { log().info(words.c_str()); });  // of the connection, never a value
         rt::post_info(*this, "car");
+        // The one judge of parked is Theia's State Management (ivx-hmi vehicle/README.md), asked twice a second. No answer, and any
+        // state that says nothing of the car, is not parked. The stand-in's word, `Car`, is refused here.
+        s.judged = std::make_shared<std::atomic<bool>>(false);
+        s.watch = std::make_unique<ivx::CarWatch>([this, judged = s.judged](ivx::CarState now) {
+            const bool is = now == ivx::CarState::Parked;
+            if (judged->exchange(is) != is) rt::post_info(*this, "parked");
+        });
     }
-    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.8", ivx::plugin::Model};
+    const ivx::plugin::Identity me{tipc_instance(), "navigation", s.start, "0.4.9", ivx::plugin::Model};
     s.attach = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Core, me);
     s.nina = std::make_unique<ivx::plugin::Attach>(ivx::plugin::Peer::Nina, me);
 }
@@ -855,6 +863,7 @@ void NavigationPlugin::handle_info(const char* info, NavigationPluginState& s) {
         s.found = true;
         tell(*this, s);
     }
+    if (what == "parked") tell(*this, s);
     if (what == "car") {
         look(*this, s);
         rt::process_timers().send_after(Look, *this, "car");
@@ -914,6 +923,7 @@ NavRoutePart NavigationPlugin::handle_call(const NavRouteAsk& m, NavigationPlugi
 
 NavigationAnswer NavigationPlugin::handle_call(const NavCar& m, NavigationPluginState& s) {
     if (!m.lasts_ms || m.lasts_ms > 60000) return answer(PLUGIN_INVALID, *this, s);
+    if (s.car) return answer(PLUGIN_REFUSED, *this, s);  // as Fix: a unit with the vehicle's signals has State Management, and no stand-in
     s.parked = m.parked;
     s.parkedUntil = Clock::now() + milliseconds(m.lasts_ms);
     return answer(PLUGIN_OK, *this, s);

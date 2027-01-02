@@ -151,8 +151,10 @@ The service is offline: it opens one connection, to the vehicle's Databroker whe
   Databroker is named: a stand-in, `Fix`, a point with its expiry, for tests; where one is named `Fix` is refused;
 - **its log** (Theia's, tag `navigation_plugin`): each change of the phase, by its name alone (`NAV_GUIDING`), and of a map that a person loads: begun,
   goes on, waits, stopped, done, failed and why, removed, by the region's id, its version and size. Never a place, an address, a street, a destination or a position;
-- whether the car is parked: a stand-in, `Car`, with its expiry; not known is not parked. The view does not go by it: whether typing is
-  allowed is IVI Core's word (`model.typing`), which asks State Management;
+- whether the car is parked (`parked` in the state): where a Databroker is named, Theia's State Management's word, asked twice a second through
+  ivx-hmi's `vehicle/state` as IVI Core asks it, one judge for the whole car. No answer, and a state that says nothing of the car, is not parked. Where none is
+  named: a stand-in, `Car`, with its expiry, for tests; where one is named `Car` is refused. The view does not go by it: whether typing is
+  allowed is IVI Core's word (`model.typing`), which asks the same judge;
 - **the search: an index of our own** (`impl/Search.cc`), the bundle's `search.sqlite`, made by `maps/search.py`: towns, streets,
   and things with a name or of a kind (`maps/kinds.json`: "Tankstelle", "benzinărie ploiești"). Words may be begun only,
   without accents, in another language that OpenStreetMap has, or with a slip or two. The near place comes before the far one of the
@@ -260,7 +262,7 @@ waited for the focus past its time is gone for good (AUD-T20).
 | `tests/service/routing_test.cc` | of Valhalla, RT-01 to RT-11, on an invented town (`town.py`, `town/`) |
 | `tests/service/where_test.cc`, `spoken_test.cc` | of what is said: WH-01, what is meant or asked; SP-01 to SP-03, the calls that Nina makes, against the process. On an invented land (`land.py`, `land/`) |
 | `tests/nina/` | her port and her director with `nina/`, the process played |
-| `tests/service/position_test.cc` | PO-01 to PO-08: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key) |
+| `tests/service/position_test.cc` | PO-01 to PO-11: with the Databroker itself and a car that is played (`vss.json`; `key.pub` is ivx-hmi's test key), and Theia's State Management, told how the car is as the Vehicle Observer tells it |
 | `tests/service/package_test.cc`, `maps_test.cc` | PK-01 to PK-04, MP-01 to MP-14: a region's package, and the maps by region with a server on this machine (`regions.py`: two invented ones) |
 | `tests/service/way.cc` | one way on a bundle: its time and memory, for measuring |
 | `tests/service/look.cc`, `said.cc`, `go.cc` | names looked for in a bundle, what is meant of what is said, and what becomes of Nina's calls in the process, for measuring |

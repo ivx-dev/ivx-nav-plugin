@@ -2,7 +2,7 @@
 # No `hosts:`: a map that a person wants comes from the car's own ground station, or from the one server that the car names (/etc/ivx/maps.json); the plugin names none.
 name: navigation
 id: 20                     # ivx manifests/addresses.yaml
-version: 0.4.8
+version: 0.4.9
 category: navigation
 description: the map, the way to a destination and guidance to it, offline; its maps are loaded by region
 avatar: avatar.webp

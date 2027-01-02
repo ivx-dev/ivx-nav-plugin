@@ -26,6 +26,13 @@ if(NOT IVX_NAVIGATION_VEHICLE)
 endif()
 ivx_plugin(navigation PACKAGE navigation NODE Navigation QML Navigation.View IMPORTS ivx_plugin ENV ${IVX_NAVIGATION_VEHICLE})
 target_link_libraries(navigation PRIVATE vehicle_link valhalla SQLite3::SQLite3 CURL::libcurl)
+# Whether the car is parked, of Theia's State Management: ivx-hmi's vehicle/state, which has no CMake file of its own.
+set(sm system/services/sm/sm)
+theia_nanopb(${IVX_HMI}/vehicle/proto ${sm} ${CMAKE_CURRENT_BINARY_DIR})
+add_library(car_watch STATIC ${IVX_HMI}/vehicle/state/CarWatch.cc ${sm}.pb.c)
+target_include_directories(car_watch PUBLIC ${IVX_HMI}/vehicle/state ${IVX_HMI}/ivi-core PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(car_watch PUBLIC theia::runtime)
+target_link_libraries(navigation PRIVATE car_watch)
 
 # The maps are files of some GB that the process maps: the limit of ivx_plugin (1 GiB of addresses, tree.cmake) ends it at the first
 # route. What it may hold in memory stays limited, by its group (system.memory_mb in plugin.yaml).

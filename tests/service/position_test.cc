@@ -1,9 +1,10 @@
-// The navigation process with the vehicle's Databroker and a car that is played: position_test PROCESS TOWN DATABROKER VSS
+// The navigation process with the vehicle's Databroker and a car that is played: position_test PROCESS TOWN DATABROKER VSS STATE-MANAGEMENT
 #include "Databroker.h"
 #include "NodeRef.hh"
 #include "TipcMux.hh"
 #include "lib/NavigationPlugin.hh"
 #include "lib/ivx_plugin_codecs.hh"
+#include "system/services/sm/sm.pb.h"
 
 #include <fcntl.h>
 #include <sys/wait.h>
@@ -20,12 +21,16 @@
 #include <string>
 #include <thread>
 
+THEIA_DECLARE_REMOTE_CODEC(system_services_sm_SystemBoot)
+THEIA_DECLARE_REMOTE_CODEC(system_services_sm_StartupComplete)
+THEIA_DECLARE_REMOTE_CODEC(system_services_sm_VehicleObserved)
+
 namespace rt = ::theia::runtime;
 using namespace system_navigation;
 using namespace system_ivx_plugin;
 
-static int process = 0;
-#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); if (process > 0) kill(process, SIGKILL); std::_Exit(1); } } while (false)
+static int process = 0, judge = 0;
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "Failed at %d: %s\n", __LINE__, #c); if (process > 0) kill(process, SIGKILL); if (judge > 0) kill(judge, SIGKILL); std::_Exit(1); } } while (false)
 
 struct Navigation { static constexpr const char* kNodeName = "navigation_plugin"; };
 template <class Answer, class Request> static Answer ask(const Request& m) {
@@ -56,6 +61,37 @@ static void run(const char* program, const std::string& maps, const std::string&
     }
 }
 static void end() { kill(process, SIGKILL); waitpid(process, nullptr, 0); process = 0; }
+
+// Theia's State Management, and the Vehicle Observer's part: how the car is, said twice a second. Nothing of it: it is silent.
+struct Observer { static constexpr const char* kNodeName = "navigation_test"; };
+struct Judge {
+    Observer node;
+    std::atomic<int> says{-1};
+    std::atomic<bool> over{false};
+    std::thread thread;
+    static constexpr rt::TipcAddr Gate{0x8001001Du, 0u};
+    explicit Judge(const char* program) {
+        judge = fork();
+        if (!judge) {
+            unsetenv("THEIA_CONFIG");
+            execl(program, program, nullptr);
+            std::_Exit(127);
+        }
+        rt::cast(node, system_services_sm_SystemBoot{}, Gate);
+        rt::cast(node, system_services_sm_StartupComplete{}, Gate);
+        thread = std::thread([this] {
+            for (; !over; std::this_thread::sleep_for(std::chrono::milliseconds(500))) {
+                if (says < 0) continue;
+                system_services_sm_VehicleObserved m{};
+                m.state = system_services_sm_VehicleState(says.load());
+                rt::cast(node, m, Gate);
+            }
+        });
+    }
+    ~Judge() { over = true; thread.join(); gone(); }
+    static void gone() { if (judge > 0) kill(judge, SIGKILL), waitpid(judge, nullptr, 0); judge = 0; }
+};
+constexpr int Parked = system_services_sm_VehicleState_VehicleState_VEHICLE_PARKED, Driving = system_services_sm_VehicleState_VehicleState_VEHICLE_DRIVING;
 
 // The car: says ten times a second what it was told to, as a gateway does.
 struct Car {
@@ -97,6 +133,11 @@ template <class Is> static NavigationState until(Is is, int ms = 8000) {
     CHECK(!"it comes in time");
     return s;
 }
+static PluginReason standIn(bool parked) {
+    NavCar m{};
+    m.parked = parked, m.lasts_ms = 30000;
+    return ask<NavigationAnswer>(m).reason;
+}
 static bool at(const NavigationState& s, double latitude, double longitude) {
     return s.fix == NAV_FIX_VALID && std::abs(s.latitude - latitude) < 1e-9 && std::abs(s.longitude - longitude) < 1e-9;
 }
@@ -114,6 +155,12 @@ int main(int, char** argv) {
     run(argv[1], here + "/" + argv[2], log);
     CHECK(now().fix == NAV_FIX_NONE && now().heading == -1 && now().speed_kmh == -1 && now().simulated);
     CHECK(fix(59.9110, 10.7300, 30000) == PLUGIN_REFUSED && now().fix == NAV_FIX_NONE);
+    // Nobody judges whether the car is parked either: not known is not parked, and the stand-in's word changes nothing.
+    {
+        const auto before = now().stamp.revision;
+        CHECK(standIn(true) == PLUGIN_REFUSED && !now().parked && now().stamp.revision == before);
+        std::puts("PASS PO-09 with a Databroker named the stand-in's Car is refused and changes nothing; with no State Management it is not parked");
+    }
     end();
     broker.data = here + "/" + std::string(argv[4]).substr(0, std::string(argv[4]).rfind('/'));
     broker.start();
@@ -229,7 +276,53 @@ int main(int, char** argv) {
     CHECK(s.route_revision == onward + 1 && s.phase == NAV_GUIDING && north < 59.9127);    // before it left the old way at its beginning
     std::puts("PASS PO-08 the car turns round on its way: a new one by itself, from where it is heading");
 
+    // ---- Whether it is parked: State Management's word alone.
+    car.set({});
+    until([](const auto& n) { return n.fix == NAV_FIX_EXPIRED; }, 4500);  // from here on nothing else changes what is told
+    {
+        Judge sm(argv[5]);
+        sm.says = Driving;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2500));
+        CHECK(!now().parked && standIn(true) == PLUGIN_REFUSED && !now().parked);
+        const auto before = now().stamp.revision;
+        sm.says = Parked;
+        until([&](const auto& n) { return n.parked && n.stamp.revision > before; }, 4000);    // and whoever listens is told
+        CHECK(standIn(false) == PLUGIN_REFUSED && now().parked);
+        sm.says = Driving;
+        until([](const auto& n) { return !n.parked; }, 3000);
+        sm.says = Parked;
+        until([](const auto& n) { return n.parked; }, 3000);
+        sm.says = -1;                                                     // nobody says how the car is: State Management forgets it after 3 s
+        until([](const auto& n) { return !n.parked; }, 6000);
+        sm.says = Parked;
+        until([](const auto& n) { return n.parked; }, 3000);
+        kill(judge, SIGSTOP);                                             // it does not answer
+        until([](const auto& n) { return !n.parked; }, 3000);
+        kill(judge, SIGCONT);
+        until([](const auto& n) { return n.parked; }, 4000);
+        Judge::gone();                                                    // it is not there
+        until([](const auto& n) { return !n.parked; }, 3000);
+        CHECK(standIn(true) == PLUGIN_REFUSED && !now().parked);
+        std::puts("PASS PO-10 parked and driving as State Management says it; it silent, frozen or gone: not parked, in 3 s, and Car refused still");
+    }
+
     end();
+    // ---- The control: no Databroker named. The stand-in's word counts, and State Management is not asked.
+    {
+        unsetenv("IVX_VEHICLE_BROKER");
+        run(argv[1], here + "/" + argv[2], log + "2");
+        Judge sm(argv[5]);
+        sm.says = Parked;
+        std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+        CHECK(!now().parked);
+        sm.says = Driving;
+        CHECK(standIn(true) == PLUGIN_OK && now().parked);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2000));
+        CHECK(now().parked);
+        CHECK(standIn(false) == PLUGIN_OK && !now().parked);
+        std::puts("PASS PO-11 control, no Databroker named: the stand-in's word counts, and State Management is not asked");
+        end();
+    }
     std::ifstream in(log);
     const std::string text{std::istreambuf_iterator<char>(in), {}};
     CHECK(text.find("Databroker") != std::string::npos);

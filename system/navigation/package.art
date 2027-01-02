@@ -139,7 +139,7 @@ message NavigationState {
     bool parked                             // known to be; false also when it is not known: nothing may ask for typing
     uint32 maps_change                      // of the maps of this car (Maps); one more at each change of them
 }
-message NavCar { bool parked  uint32 lasts_ms }                    // the car's state; after it, not known
+message NavCar { bool parked  uint32 lasts_ms }                    // the car's state, by its stand-in; after it, not known
 message NavRouteAsk { uint32 number  uint32 from }                 // `preview` of the state; the first point wanted
 message NavRoutePart {                      // the line on the map, read once for each number, a part after the other
     PluginReason reason
@@ -315,7 +315,7 @@ interface clientServer   NavigationControl {
     operation Keep(in request: NavKeep) returns NavigationAnswer
     operation Forget(in request: NavForget) returns NavigationAnswer
     operation Fix(in request: NavFix) returns NavigationAnswer                  // the position's stand-in; refused where a Databroker is named
-    operation Car(in request: NavCar) returns NavigationAnswer                  // the car's state's stand-in
+    operation Car(in request: NavCar) returns NavigationAnswer                  // the car's state's stand-in; refused where a Databroker is named
     operation Search(in request: NavSearch) returns NavigationAnswer
     operation SearchDone(in request: NavSearchDone) returns NavigationAnswer    // the search's stand-in's, in tests
     operation Preview(in request: NavPreviewAsk) returns NavigationAnswer

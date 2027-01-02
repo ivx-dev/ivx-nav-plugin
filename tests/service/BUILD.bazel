@@ -38,16 +38,18 @@ cc_test(
     deps = ["//apps/NavigationPlugin/lib:navigation_lib"],
 )
 
-# With the vehicle's Databroker itself, of the image's version, and a car that says where it is.
+# With the vehicle's Databroker itself, of the image's version, a car that says where it is, and State Management, told whether it is parked.
 cc_test(
     name = "position_test",
     size = "small",
     srcs = ["position_test.cc"],
-    args = ["$(rootpath //apps/NavigationPlugin/main:navigation)", "tests/service/town", "$(rootpath @ivx_hmi//vehicle/link:databroker_program)", "$(rootpath vss.json)"],
+    args = ["$(rootpath //apps/NavigationPlugin/main:navigation)", "tests/service/town", "$(rootpath @ivx_hmi//vehicle/link:databroker_program)", "$(rootpath vss.json)",
+            "$(rootpath @pero_theia//services/sm/main:sm)"],
     copts = ["-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter"],
-    data = ["key.pub", "vss.json", "//apps/NavigationPlugin/main:navigation", "@ivx_hmi//vehicle/link:databroker_program"] + glob(["town/**"]),
+    data = ["key.pub", "vss.json", "//apps/NavigationPlugin/main:navigation", "@ivx_hmi//vehicle/link:databroker_program",
+            "@pero_theia//services/sm/main:sm"] + glob(["town/**"]),
     tags = ["block-network", "resources:tipc:1"],
-    deps = ["//apps/NavigationPlugin/lib:navigation_lib", "@ivx_hmi//vehicle/link:databroker"],
+    deps = ["//apps/NavigationPlugin/lib:navigation_lib", "@ivx_hmi//vehicle/link:databroker", "@pero_theia//platform/proto:platform_protos"],
 )
 
 cc_binary(
