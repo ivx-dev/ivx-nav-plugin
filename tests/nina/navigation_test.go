@@ -182,12 +182,12 @@ func TestNavigationOnlyAtAPersonsRequest(t *testing.T) {
 	}{
 		{"We were in Turda last summer.", "statement", "navigation_go", "NavGoTo", map[string]any{"place": "Turda"}, false},
 		{"How far is Turda?", "question", "navigation_go", "NavGoTo", map[string]any{"place": "Turda"}, false},
-		{"My home is nice.", "statement", "navigation_forget", "NavUnsave", map[string]any{"name": "home"}, false},
-		{"Is it still guiding?", "question", "navigation_stop", "NavEnd", nil, false},
+		{"My home is nice.", "statement", "navigation_do", "NavUnsave", map[string]any{"what": "forget", "name": "home"}, false},
+		{"Is it still guiding?", "question", "navigation_do", "NavEnd", map[string]any{"what": "stop"}, false},
 		{"Take me to Turda.", "request", "navigation_go", "NavGoTo", map[string]any{"place": "Turda"}, true}, // CONTROL, each
-		{"Save this place as home.", "request", "navigation_save", "NavSave", map[string]any{"name": "home", "here": true}, true},
-		{"Stop the navigation.", "request", "navigation_stop", "NavEnd", nil, true},
-		{"Forget my home address.", "request", "navigation_forget", "NavUnsave", map[string]any{"name": "home"}, true},
+		{"Save this place as home.", "request", "navigation_do", "NavSave", map[string]any{"what": "save", "name": "home", "here": true}, true},
+		{"Stop the navigation.", "request", "navigation_do", "NavEnd", map[string]any{"what": "stop"}, true},
+		{"Forget my home address.", "request", "navigation_do", "NavUnsave", map[string]any{"what": "forget", "name": "home"}, true},
 	} {
 		n.set("NAV_READY", "NAV_GO_STARTED", started, false)
 		g.G.Observe(map[string]any{"ev": "turn", "turn": string(rune('1' + i)), "text": c.words})
