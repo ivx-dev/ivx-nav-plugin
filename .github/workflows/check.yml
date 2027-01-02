@@ -1,0 +1,18 @@
+name: Check
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    uses: ivx-dev/ivx-hmi/.github/workflows/plugin.yml@cac147813332f2e9fc5d603cb24692463f94d303  # PIN_IVX_HMI: the check itself, and what the plugin is built with
+    with:
+      plugins: navigation
+      checks: |
+        scripts/bazel build --lockfile_mode=error //:navigation.tar
+        tests/nina/run bazel-bin/navigation.tar
+      skipped: |
+        `tests/view` (`scripts/ci views`): the views with a finger need MapLibre Native, which has to be built from its source for this Qt first

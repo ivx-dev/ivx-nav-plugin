@@ -24,6 +24,8 @@ drive moves it. Aarch64 is not built yet.
     build/nav-host --width 455 --light; build/nav-host --browse; build/nav-host --map town    # town: invented, no maps
     scripts/ci host; scripts/ci views            # all tests, offline, no window on your display
 
+On every push and pull request GitHub runs `scripts/ci host` against one commit of ivx-hmi, `plugin.yaml`, `tests/nina/run`, and whether the generated files are as made ([the check](.github/workflows/check.yml); each run's summary names what did not run).
+
 `build.sh` needs Qt 6.12 and MapLibre Native 4.0.0 (commit `399311e`, `MLN_WITH_OPENGL=ON`, `MLN_QT_WITH_LOCATION=OFF`,
 `MLN_QT_WITH_WIDGETS=OFF`); `QT` and `MAPLIBRE` say where they are.
 
