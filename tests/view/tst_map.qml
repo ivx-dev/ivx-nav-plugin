@@ -190,6 +190,20 @@ TestCase {
         const drawn = map.canvas.drawn - before
         verify(drawn >= 3 && drawn <= 10, drawn + " pictures")
     }
+    // Not the map alone: an animation of anything here has the whole screen drawn at its every beat. Near a turn the card's colour changes too.
+    property int shown: 0
+    Connections { target: test.Window.window; function onFrameSwapped() { ++test.shown } }
+    function test_a_drive_is_not_shown_at_every_beat() {
+        drive.metres = 100
+        settled()
+        const begun = Date.now(), before = shown
+        drive.running = true
+        wait(2000)
+        drive.running = false
+        const pictures = shown - before, seconds = (Date.now() - begun) / 1000
+        verify(pictures <= 30 * seconds + 6, pictures + " pictures of the screen in " + seconds + " s")
+        verify(pictures >= 5 * seconds, pictures + " pictures of the screen in " + seconds + " s")
+    }
     // A hand took the map away: the vehicle moves over a map that stands.
     function test_a_map_that_does_not_follow_is_not_drawn() {
         const map = driven()
