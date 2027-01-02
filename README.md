@@ -21,6 +21,7 @@ drive moves it. Aarch64 is not built yet.
     maps/build.sh                                # Romania's maps, once; maps/disk.sh makes the car's disk of them
     ./build.sh && build/nav-host                 # --help. Space stops, L loses the position, O the whole way, F follows
     scripts/on-gpu build/nav-host --seconds 14    # measures on the Intel GPU, no window
+    scripts/drive; scripts/drive parked; scripts/drive turns    # counts what the map costs the drawing thread; no window
     build/nav-host --width 455 --light; build/nav-host --browse; build/nav-host --map town    # town: invented, no maps
     scripts/ci host; scripts/ci views            # all tests, offline, no window on your display
 
@@ -109,6 +110,23 @@ element by element (`THIRD_PARTY_LICENSES.md`). What differs:
 | the map is light or dark by the System UI's day and night (`model.mode`, `qml/Service.qml`), and the same map goes on: its place, zoom, turn and way stay. The controls over it, the way's line and the vehicle go with it, in Godwit's own colours of the day or the night (`qml/Theme.qml`, set by `qml/Service.qml`) | IVX-HMI-DAY |
 | the manoeuvre card's corners are round at the bottom too | there a clip cuts them square |
 | the card on Home | Godwit has none: its manoeuvre card's parts in one line |
+
+### How often the map is drawn
+
+A picture of the map is dear, on the car's board most of all: some 120 orders to draw, and its names, which cost MapLibre more than all the
+rest. So it is drawn when something in it is seen to move, and not at the screen's beat:
+
+- **nothing moves, nothing is drawn**: the car parked, with its position told again and again;
+- **following the car**: 30 pictures a second at the most, and only when the picture has moved by half a pixel (near zoom 15, at 50 km/h, some 16 a second);
+- **what the map draws for itself** (names that fade, tiles that come) while the car drives: every 0.1 s beside the movement;
+- **a finger on the map, zoom, tilt, turn, the way back to the vehicle**: at every beat of the screen, as before; they are short;
+- **the map stands and the car drives over it** (a hand took it away): the vehicle's dot moves, the map is not drawn.
+
+`view/MapCanvas.cpp` has the numbers, one line each, and why no FrameAnimation is used: while one runs, Qt draws the whole screen at every beat.
+An animation of anything beside the map does the same, so none may begin anew with every position. `tests/view/tst_map.qml` holds it.
+
+`scripts/drive` plays 60 s of a drive on a screen of 60 pictures a second that nobody sees (`scripts/screen.c`) and says how many were drawn, what was asked of
+OpenGL for each, and the drawing thread's processor time; `MAPS=/path/to/romania` for a map with names, `SDK=/path/to/sdk BUILD=build-sdk` for a build of the SDK's.
 
 ## The service
 

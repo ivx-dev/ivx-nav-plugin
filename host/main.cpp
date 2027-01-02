@@ -110,19 +110,21 @@ int main(int argc, char** argv) {
 
     const int length = int((args.isSet("seconds") ? args.value("seconds").toDouble() : 1.0) * 1000);
     static std::clock_t cpu;
+    static int drawn = 0;       // pictures of the map: fewer than the screen's, or none
     const auto measure = [&, window, length] {
         QTimer::singleShot(500, window, [&, window, length] {
             if (args.isSet("overview") && window->findChild<navigation::MapCanvas*>()) window->findChild<navigation::MapCanvas*>()->overview();
             cpu = std::clock();
+            if (map) drawn = map->drawn();
             counting = true;
             QTimer::singleShot(length, window, [&, window, length] {
                 counting = false;
                 const double load = 100.0 * double(std::clock() - cpu) / CLOCKS_PER_SEC / (length / 1000.0);
                 const QImage picture = args.isSet("grab") ? window->grabWindow() : QImage();
-                std::printf("%dx%d: first map %lld ms; %zu frames in %.1f s; between frames p50 %.1f, p95 %.1f, p99 %.1f, most %.1f ms; "
+                std::printf("%dx%d: first map %lld ms; %zu frames in %.1f s, %d of them with a new map; between frames p50 %.1f, p95 %.1f, p99 %.1f, most %.1f ms; "
                             "scene and map p50 %.1f, p95 %.1f, most %.1f ms; %.0f %% of one core; memory %.0f MiB Pss, %.0f MiB Rss; "
                             "%d addresses held back\n",
-                            window->width(), window->height(), static_cast<long long>(first), between.size(), length / 1000.0, part(between, .5), part(between, .95),
+                            window->width(), window->height(), static_cast<long long>(first), between.size(), length / 1000.0, map ? map->drawn() - drawn : 0, part(between, .5), part(between, .95),
                             part(between, .99), part(between, 1), part(work, .5), part(work, .95), part(work, 1), load, memory("Pss:"), memory("Rss:"),
                             navigation::held());
                 std::fflush(stdout);

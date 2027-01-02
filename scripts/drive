@@ -1,0 +1,32 @@
+#!/bin/bash
+# drive [WHAT] [OPTIONS OF nav-host]: what the map costs the drawing thread, counted on the build machine with no window on any display, at a screen of
+# 60 pictures a second (screen.c). The processor time is this machine's; the pictures and the orders to OpenGL are the car's too.
+#   drive            guidance for 60 s, a position five times a second, the map over 1280 by 400
+#   parked           10 s of a car that stands, its position told all the same
+#   turns            10 s of guidance in a third of the screen, turn by turn without a map
+# MAPS: a region of maps/build.sh, its routes/ with it; without one the invented town, which has no names. BUILD: build/ or another.
+# SDK: where the SDK is, for a build made with it (README.md). On the Intel GPU where there is one, else by the processor.
+set -eu
+cd "$(dirname "$0")/.."
+what=${1:-drive}; [ $# = 0 ] || shift
+build=$(cd "${BUILD:-build}" && pwd); seconds=10; size=1280x400; options=(--rate 5)
+case $what in drive) seconds=60 ;; parked) options+=(--speed 0) ;; turns) size=455x400 ;; *) sed -n '2,10p' "$0" >&2; exit 2 ;; esac
+if [ -n "${MAPS:-}" ]; then options+=(--maps "$MAPS"); else options+=(--map town); fi
+with=(); cc=(cc)
+if [ -n "${SDK:-}" ]; then
+  root=$(echo "$SDK"/sysroots/*-agl-linux); lib=$root/usr/lib
+  with=("$lib"/ld-linux-x86-64.so.2 --library-path "$lib" --preload "$build/screen.so")
+  cc=(bash -c 'unset LD_LIBRARY_PATH; . "$0"/environment-setup-*; $CC "$@"' "$SDK")
+  export QT_PLUGIN_PATH=$lib/plugins QML2_IMPORT_PATH=$lib/qml
+fi
+"${cc[@]}" -O2 -shared -fPIC -Wall -o "$build/screen.so" scripts/screen.c -lEGL -lGLESv2 -ldl
+see=(--dev-bind / / --tmpfs /dev/dri)      # the Intel nodes alone: Mesa stops at another card
+for n in /sys/class/drm/renderD* /sys/class/drm/card?; do
+  [ "$(basename "$(readlink "$n/device/driver")")" = i915 ] && see+=(--dev-bind "/dev/dri/${n##*/}" "/dev/dri/${n##*/}")
+done
+unset DISPLAY WAYLAND_DISPLAY
+export EGL_PLATFORM=surfaceless QSG_RENDER_LOOP=threaded SCREEN=$size SCREEN_COUNT=3,$((seconds + 3))
+export QT_QPA_PLATFORM=eglfs QT_QPA_EGLFS_INTEGRATION=none QT_QPA_EGLFS_FB=/dev/null QT_QPA_EGLFS_DISABLE_INPUT=1 QT_QPA_EGLFS_HIDECURSOR=1 QT_QPA_ENABLE_TERMINAL_KEYBOARD=1
+export QT_QPA_EGLFS_WIDTH=${size%x*} QT_QPA_EGLFS_HEIGHT=${size#*x} QT_QPA_EGLFS_PHYSICAL_WIDTH=300 QT_QPA_EGLFS_PHYSICAL_HEIGHT=100
+[ -n "${SDK:-}" ] || export LD_PRELOAD=$build/screen.so __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+exec bwrap "${see[@]}" --die-with-parent "${with[@]}" "$build/nav-host" "${options[@]}" --seconds $((seconds + 4)) "$@"
