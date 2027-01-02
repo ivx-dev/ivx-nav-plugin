@@ -5,6 +5,7 @@
 #include <QMapLibre/Map>
 #include <QQuickItem>
 #include <QVariant>
+#include <atomic>
 #include <memory>
 
 namespace navigation {
@@ -30,6 +31,7 @@ class MapCanvas : public QQuickItem {
     Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
     Q_PROPERTY(QPointF vehicle READ vehicle NOTIFY viewChanged)      // on the item
     Q_PROPERTY(double bearing READ bearing NOTIFY viewChanged)
+    Q_PROPERTY(int drawn READ drawn NOTIFY viewChanged)               // the pictures of the map so far, for tests and for measuring
 public:
     explicit MapCanvas(QQuickItem* parent = nullptr);
     ~MapCanvas() override;
@@ -50,6 +52,7 @@ public:
     bool moving() const { return m_moving; }
     QPointF vehicle() const;
     double bearing() const;
+    int drawn() const { return m_drawn; }
 
     Q_INVOKABLE void step();                                // once a frame while `moving`
     Q_INVOKABLE void drag(QPointF by);                      // a hand on the map: it no longer follows
@@ -101,6 +104,7 @@ private:
     double m_awayLatitude = 0, m_awayLongitude = 0;  // of the camera from the vehicle, when following began again
     QElapsedTimer m_since, m_backSince;
     qint64 m_span = 0;
+    std::atomic<int> m_drawn = 0;  // by the drawing thread
 };
 
 }  // namespace navigation

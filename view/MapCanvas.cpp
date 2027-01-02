@@ -147,7 +147,8 @@ void MapCanvas::onChange(QMapLibre::Map::MapChange change) {
         m_failed = false;
         emit loadedChanged();
     }
-    update();
+    // No update() here: each picture tells of itself (MapChangeDidFinishRenderingFrame), and the next would follow on it for ever.
+    // What the map itself has to draw it says by needsRendering.
 }
 
 void MapCanvas::setFix(const QVariant& fix) {
@@ -353,6 +354,7 @@ QSGNode* MapCanvas::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
         return nullptr;
     }
     if (!node) node = new MapNode(m_map);
+    ++m_drawn;
     node->render(window(), QSizeF(width(), height()).toSize().expandedTo({Least, Least}), window()->effectiveDevicePixelRatio());
     if (std::exchange(m_sized, false)) QMetaObject::invokeMethod(this, &MapCanvas::camera, Qt::QueuedConnection);
     return node;
