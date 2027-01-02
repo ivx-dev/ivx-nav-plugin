@@ -44,8 +44,14 @@ public:
         GLint before = 0;
         gl->glGetIntegerv(GL_FRAMEBUFFER_BINDING, &before);
         window->beginExternalCommands();
-        m_map->resize(size, ratio);
-        m_map->updateRenderer(size, ratio, m_fbo);
+        if (size != m_size || ratio != m_ratio) {  // with each call of it the library throws its texture and its depth away and makes new ones
+            m_map->resize(size, ratio);
+            m_map->updateRenderer(size, ratio, m_fbo);
+            m_size = size;
+            m_ratio = ratio;
+        } else {
+            gl->glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+        }
         m_map->render();
         gl->glFlush();
         window->endExternalCommands();
@@ -67,7 +73,8 @@ private:
     std::shared_ptr<QMapLibre::Map> m_map;
     std::unique_ptr<QSGTexture> m_texture;
     GLuint m_fbo = 0, m_id = 0;
-    QSize m_pixels;
+    QSize m_size, m_pixels;
+    qreal m_ratio = 0;
 };
 
 }  // namespace
