@@ -8,7 +8,7 @@ tools:
     reply: NavTripAnswer
     description: "Drive there: finds the place and starts guidance at once, also while it guides elsewhere. A town, an address, a sight, a shop, a kind of place (fuel, parking), or a saved one (\"home\", \"the last one\")."
     fields:
-      place: {description: "as they said it; no address"}
+      place: {description: "as they said it, as home; no address"}
       street: {description: "of an address, without the number"}
       number: {description: "the house number, as 12A"}
       town: {description: "if they said one"}
@@ -56,7 +56,7 @@ together:   # her voice has these as one tool; each is still its own deed to her
     by: what
     of: {stop: navigation_stop, save: navigation_save, forget: navigation_forget}
     fields:
-      what: {description: "stop: the guidance; save: a place as for navigation_go, or `here`; with neither, where it is guiding to"}
+      what: {description: "stop: the guidance; save: under `name`, this place with `here`, or one as for navigation_go; with neither, where it is guiding to; forget: a saved one"}
       name: {description: "to save: as home, work or grandma; to forget: one of `saved`, or last, where it guided to before"}
-      here: {description: "true: where the car is now"}
+      here: {description: "true: this place, where the car is now, and no `place`"}
       choice: {description: "the number of one of `choices`, after a question"}
