@@ -41,7 +41,7 @@ cc_test(
 # With the vehicle's Databroker itself, of the image's version, a car that says where it is, and State Management, told whether it is parked.
 cc_test(
     name = "position_test",
-    size = "small",
+    size = "medium",  # 57 s: State Management falls silent three times, and each time is waited for
     srcs = ["position_test.cc"],
     args = ["$(rootpath //apps/NavigationPlugin/main:navigation)", "tests/service/town", "$(rootpath @ivx_hmi//vehicle/link:databroker_program)", "$(rootpath vss.json)",
             "$(rootpath @pero_theia//services/sm/main:sm)"],
