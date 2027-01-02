@@ -22,10 +22,17 @@ Tile {
         height: card.big ? card.tall - (thenRow.visible ? thenRow.height : 0) : 104
         readonly property real sign: card.big ? Math.min(112, height - 32) : 72
         Rectangle {
+            id: disc
+            objectName: "disc"
             x: card.big ? 20 : 16; anchors.verticalCenter: parent.verticalCenter
             width: top.sign; height: top.sign; radius: top.sign / 4
-            color: card.lost ? Theme.track : Guide.urgent(Guide.urgency(card.cur))
-            Behavior on color { ColorAnimation { duration: 400 } }
+            // Towards a turn the colour changes with every position, by less than is seen: in 200 steps, of about 5 m, and each at once.
+            // The next turn's comes in 0.4 s. With an animation for every position the whole screen was drawn anew at each of its beats.
+            readonly property int near: card.lost ? -200 : Math.round(200 * Guide.urgency(card.cur))
+            property int was: near
+            onNearChanged: Qt.callLater(() => disc.was = disc.near)     // after the colour has it
+            color: card.lost ? Theme.track : Guide.urgent(near / 200)
+            Behavior on color { enabled: Math.abs(disc.near - disc.was) > 20; ColorAnimation { duration: 400 } }
             Icon { anchors.centerIn: parent; name: Guide.icon(card.cur); color: card.lost ? Theme.tx2 : "#000000"; size: Math.round(top.sign * 44 / 72) }
         }
         Column {
