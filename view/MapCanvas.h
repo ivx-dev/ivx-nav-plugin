@@ -4,9 +4,11 @@
 #include <QElapsedTimer>
 #include <QMapLibre/Map>
 #include <QQuickItem>
+#include <QTimer>
 #include <QVariant>
 #include <atomic>
 #include <memory>
+#include <optional>
 
 namespace navigation {
 
@@ -54,7 +56,7 @@ public:
     double bearing() const;
     int drawn() const { return m_drawn; }
 
-    Q_INVOKABLE void step();                                // once a frame while `moving`
+    Q_INVOKABLE void step() { advance(false); }             // once a frame while `moving`; not each one is drawn
     Q_INVOKABLE void drag(QPointF by);                      // a hand on the map: it no longer follows
     Q_INVOKABLE void pinch(double by, QPointF about);
     Q_INVOKABLE void overview();                            // the whole route
@@ -82,13 +84,17 @@ protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData*) override;
 
 private:
-    struct Place { double latitude = 0, longitude = 0, heading = 0; };
+    struct Place { double latitude = 0, longitude = 0, heading = 0; bool operator==(const Place&) const = default; };
+    static double apart(const Place& a, const Place& b);    // metres
     void make();
     void dress(const QString& style);
     void camera();
     void drawRoute();
     void onChange(QMapLibre::Map::MapChange change);
     void move(bool on);
+    void advance(bool now);
+    double away() const;
+    void want();
 
     std::shared_ptr<QMapLibre::Map> m_map;
     QString m_style;
@@ -101,8 +107,11 @@ private:
     bool m_follow = true, m_loaded = false, m_failed = false, m_styled = false, m_moving = false, m_placed = false;
     bool m_sized = false;  // it has another size than the map was drawn with
     Place m_from, m_to, m_shown;
+    std::optional<Place> m_pictured;                        // as the map has it, for its next picture
     double m_awayLatitude = 0, m_awayLongitude = 0;  // of the camera from the vehicle, when following began again
-    QElapsedTimer m_since, m_backSince;
+    QElapsedTimer m_since, m_backSince, m_sinceDrawn;
+    QTimer m_later;
+    bool m_wanted = false;
     qint64 m_span = 0;
     std::atomic<int> m_drawn = 0;  // by the drawing thread
 };

@@ -21,6 +21,11 @@ constexpr double Jump = 300;            // metres: further than this is another 
 constexpr qint64 LongestSpan = 1500;    // ms: a fix that comes later than this is not waited for
 constexpr double ZoomLeast = 3, ZoomMost = 18;
 constexpr qint64 Back = 300;            // ms: the way back to the vehicle
+// How often the map is drawn while it follows the car, or draws for itself (a hand's movements are drawn with every picture of the screen).
+// A picture of the map is some hundred orders to the graphics, and dear; the screen's other parts do not wait for it.
+constexpr qint64 Beat = 25;             // ms at least between two: each second picture of a screen of 60 a second, 30
+constexpr qint64 Fade = 100;            // ms, for what the map draws for itself beside the movement: names that come and go
+constexpr double Seen = 0.5;            // pixels of the screen: a movement of less is not drawn, it waits for the next
 
 QString read(const QString& style) { return style.isEmpty() || style.startsWith('{') ? style : navigation::style(style); }
 double turn(double from, double to) { return std::remainder(to - from, 360.0); }
@@ -79,7 +84,12 @@ private:
 
 }  // namespace
 
-MapCanvas::MapCanvas(QQuickItem* parent) : QQuickItem(parent) { setFlag(ItemHasContents); }
+MapCanvas::MapCanvas(QQuickItem* parent) : QQuickItem(parent) {
+    setFlag(ItemHasContents);
+    m_later.setSingleShot(true);
+    m_later.setTimerType(Qt::PreciseTimer);
+    connect(&m_later, &QTimer::timeout, this, [this] { if (m_wanted) want(); });
+}
 MapCanvas::~MapCanvas() = default;
 
 void MapCanvas::componentComplete() {
@@ -100,7 +110,7 @@ void MapCanvas::make() {
     m_map = {new QMapLibre::Map(nullptr, settings(), size, window()->effectiveDevicePixelRatio()),
              [](QMapLibre::Map* map) { map->deleteLater(); }};
     m_map->setConnectionEstablished();
-    connect(m_map.get(), &QMapLibre::Map::needsRendering, this, &QQuickItem::update);
+    connect(m_map.get(), &QMapLibre::Map::needsRendering, this, &MapCanvas::want);
     connect(m_map.get(), &QMapLibre::Map::mapChanged, this, &MapCanvas::onChange);
     connect(m_map.get(), &QMapLibre::Map::mapLoadingFailed, this, [this](auto, const QString& why) {
         qWarning("the map: %s", qPrintable(why));
@@ -158,32 +168,60 @@ void MapCanvas::onChange(QMapLibre::Map::MapChange change) {
     // What the map itself has to draw it says by needsRendering.
 }
 
+// The map has something to draw: tiles that came, names that fade. While it moves it says so after every picture.
+void MapCanvas::want() {
+    m_wanted = true;
+    const qint64 rest = m_sinceDrawn.isValid() ? (m_moving ? Fade : Beat) - m_sinceDrawn.elapsed() : 0;
+    if (rest <= 0) update();
+    else if (!m_later.isActive()) m_later.start(int(rest));
+}
+
 void MapCanvas::setFix(const QVariant& fix) {
     m_fix = fix;
     const QVariantMap at = fix.toMap();
     if (at.contains("latitude") && at.contains("longitude")) {
         const Place to{at["latitude"].toDouble(), at["longitude"].toDouble(), at.value("heading", m_to.heading).toDouble()};
-        const double metres = std::hypot((to.latitude - m_shown.latitude) * 111320,
-                                         (to.longitude - m_shown.longitude) * 111320 * std::cos(to.latitude * M_PI / 180));
+        // The state comes again for other reasons too, and of a car that stands: the same place is no movement.
+        if (m_placed && to == m_to) return emit fixChanged();
+        const double metres = apart(m_shown, to);
         m_span = m_placed && metres < Jump ? std::min(m_since.elapsed(), LongestSpan) : 0;
         m_from = m_shown;
         m_to = to;
         const bool first = !std::exchange(m_placed, true);
         m_since.start();
         move(true);
-        if (!m_span) step();
+        if (!m_span) advance(true);
         if (first) emit placedChanged();
     }
     emit fixChanged();
 }
 
-void MapCanvas::step() {
+void MapCanvas::advance(bool now) {
     if (!m_placed) return;
     const double t = m_span ? std::min(1.0, double(m_since.elapsed()) / double(m_span)) : 1;
     m_shown = {std::lerp(m_from.latitude, m_to.latitude, t), std::lerp(m_from.longitude, m_to.longitude, t),
                m_from.heading + turn(m_from.heading, m_to.heading) * t};
-    if (t >= 1 && !(m_backSince.isValid() && m_backSince.elapsed() < Back)) move(false);
-    camera();
+    const bool back = m_backSince.isValid() && m_backSince.elapsed() < Back;
+    const bool early = !now && !back && m_sinceDrawn.isValid() && m_sinceDrawn.elapsed() < Beat;
+    const bool seen = now || back || away() >= Seen;
+    if (t >= 1 && !back && !(seen && early)) move(false);
+    if (!seen || early) return;
+    if (m_follow) return camera();
+    m_pictured = m_shown;       // the map stands, the vehicle alone moves over it
+    emit viewChanged();
+}
+
+double MapCanvas::apart(const Place& a, const Place& b) {
+    return std::hypot((b.latitude - a.latitude) * 111320, (b.longitude - a.longitude) * 111320 * std::cos(b.latitude * M_PI / 180));
+}
+
+// How far what is shown is from what was drawn, in pixels of the screen, where it is farthest.
+double MapCanvas::away() const {
+    if (!m_pictured) return INFINITY;
+    const double metres = 40075016.7 / 512 * std::cos(m_shown.latitude * M_PI / 180) / std::exp2(m_zoom);   // a pixel's
+    double far = apart(*m_pictured, m_shown) / metres;
+    if (m_follow) far += std::abs(turn(m_pictured->heading, m_shown.heading)) * m_turned * M_PI / 180 * std::hypot(width(), height()) / 2;
+    return far / std::cos(m_pitch * M_PI / 180) * (window() ? window()->effectiveDevicePixelRatio() : 1);
 }
 
 void MapCanvas::move(bool on) {
@@ -209,12 +247,13 @@ void MapCanvas::camera() {
         if (m_follow && m_home > 0) to.center = QVariant::fromValue(QMapLibre::Coordinate(m_homeLatitude, m_homeLongitude));
     }
     m_map->jumpTo(to);
+    if (m_placed) m_pictured = m_shown;
     emit viewChanged();
     update();
 }
 
 QPointF MapCanvas::vehicle() const {
-    return m_map && m_placed ? m_map->pixelForCoordinate({m_shown.latitude, m_shown.longitude}) : QPointF(-1000, -1000);
+    return m_map && m_pictured ? m_map->pixelForCoordinate({m_pictured->latitude, m_pictured->longitude}) : QPointF(-1000, -1000);
 }
 double MapCanvas::bearing() const { return m_map ? m_map->bearing() : 0; }
 
@@ -362,6 +401,8 @@ QSGNode* MapCanvas::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     }
     if (!node) node = new MapNode(m_map);
     ++m_drawn;
+    m_wanted = false;
+    m_sinceDrawn.start();
     node->render(window(), QSizeF(width(), height()).toSize().expandedTo({Least, Least}), window()->effectiveDevicePixelRatio());
     if (std::exchange(m_sized, false)) QMetaObject::invokeMethod(this, &MapCanvas::camera, Qt::QueuedConnection);
     return node;
