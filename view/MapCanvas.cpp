@@ -21,9 +21,11 @@ constexpr double Jump = 300;            // metres: further than this is another 
 constexpr qint64 LongestSpan = 1500;    // ms: a fix that comes later than this is not waited for
 constexpr double ZoomLeast = 3, ZoomMost = 18;
 constexpr qint64 Back = 300;            // ms: the way back to the vehicle
-// How often the map is drawn while it follows the car, or draws for itself (a hand's movements are drawn with every picture of the screen).
-// A picture of the map is some hundred orders to the graphics, and dear; the screen's other parts do not wait for it.
-constexpr qint64 Beat = 25;             // ms at least between two: each second picture of a screen of 60 a second, 30
+// How often the map is drawn while it follows the car, or draws for itself; a hand's movements are drawn with every picture of the
+// screen. A picture of the map is some hundred orders to the graphics and dear, and the screen's other parts do not wait for it.
+constexpr double Beat = 1000.0 / 30;    // ms: each second picture of a screen of 60 a second
+constexpr double Quick = 1000.0 / 60;   // ms, on the way back to the vehicle
+constexpr qint64 Early = 25;            // ms at least after the last picture, by whomever that was asked for
 constexpr qint64 Fade = 100;            // ms, for what the map draws for itself beside the movement: names that come and go
 constexpr double Seen = 0.5;            // pixels of the screen: a movement of less is not drawn, it waits for the next
 
@@ -88,6 +90,10 @@ MapCanvas::MapCanvas(QQuickItem* parent) : QQuickItem(parent) {
     setFlag(ItemHasContents);
     m_later.setSingleShot(true);
     m_later.setTimerType(Qt::PreciseTimer);
+    m_next.setSingleShot(true);
+    m_next.setTimerType(Qt::PreciseTimer);
+    connect(&m_next, &QTimer::timeout, this, [this] { advance(false); });
+    m_clock.start();
     connect(&m_later, &QTimer::timeout, this, [this] { if (m_wanted) want(); });
 }
 MapCanvas::~MapCanvas() = default;
@@ -100,6 +106,7 @@ void MapCanvas::componentComplete() {
 void MapCanvas::itemChange(ItemChange change, const ItemChangeData& data) {
     QQuickItem::itemChange(change, data);
     if (change == ItemSceneChange && data.window) make();
+    if (change == ItemVisibleHasChanged) tick();
 }
 
 // Once it has a style, a size and a window.
@@ -168,10 +175,11 @@ void MapCanvas::onChange(QMapLibre::Map::MapChange change) {
     // What the map itself has to draw it says by needsRendering.
 }
 
-// The map has something to draw: tiles that came, names that fade. While it moves it says so after every picture.
+// The map has something to draw: tiles that came, names that fade. While the car drives it says so after every picture.
 void MapCanvas::want() {
     m_wanted = true;
-    const qint64 rest = m_sinceDrawn.isValid() ? (m_moving ? Fade : Beat) - m_sinceDrawn.elapsed() : 0;
+    const bool drives = m_moving || (m_since.isValid() && m_since.elapsed() < LongestSpan);
+    const qint64 rest = m_sinceDrawn.isValid() ? (drives ? Fade : Early) - m_sinceDrawn.elapsed() : 0;
     if (rest <= 0) update();
     else if (!m_later.isActive()) m_later.start(int(rest));
 }
@@ -183,6 +191,7 @@ void MapCanvas::setFix(const QVariant& fix) {
         const Place to{at["latitude"].toDouble(), at["longitude"].toDouble(), at.value("heading", m_to.heading).toDouble()};
         // The state comes again for other reasons too, and of a car that stands: the same place is no movement.
         if (m_placed && to == m_to) return emit fixChanged();
+        if (m_placed) travel();      // where it is by now, and not where its last step was
         const double metres = apart(m_shown, to);
         m_span = m_placed && metres < Jump ? std::min(m_since.elapsed(), LongestSpan) : 0;
         m_from = m_shown;
@@ -191,18 +200,39 @@ void MapCanvas::setFix(const QVariant& fix) {
         m_since.start();
         move(true);
         if (!m_span) advance(true);
+        tick();
         if (first) emit placedChanged();
     }
     emit fixChanged();
 }
 
+// The movement's next step, at the next of even beats: counted from one beginning and not from the last step, so that the steps keep
+// their distance to the screen's pictures. No FrameAnimation: while one runs, Qt draws the whole screen anew at every beat of it.
+void MapCanvas::tick() {
+    if (!m_moving || !isVisible()) return m_next.stop();
+    const double beat = m_backSince.isValid() && m_backSince.elapsed() < Back ? Quick : Beat, now = double(m_clock.nsecsElapsed()) / 1e6;
+    m_next.start(std::max(1, int(std::lround((std::floor(now / beat + 0.1) + 1) * beat - now))));
+}
+
 void MapCanvas::advance(bool now) {
     if (!m_placed) return;
-    const double t = m_span ? std::min(1.0, double(m_since.elapsed()) / double(m_span)) : 1;
+    step(now);
+    tick();
+}
+
+// Where the vehicle is shown at this moment; how much of its way from one position to the next that is.
+double MapCanvas::travel() {
+    const double t = m_span ? std::min(1.0, double(m_since.nsecsElapsed()) / 1e6 / double(m_span)) : 1;
     m_shown = {std::lerp(m_from.latitude, m_to.latitude, t), std::lerp(m_from.longitude, m_to.longitude, t),
                m_from.heading + turn(m_from.heading, m_to.heading) * t};
+    return t;
+}
+
+void MapCanvas::step(bool now) {
+    const double t = travel();
     const bool back = m_backSince.isValid() && m_backSince.elapsed() < Back;
-    const bool early = !now && !back && m_sinceDrawn.isValid() && m_sinceDrawn.elapsed() < Beat;
+    if (m_backSince.isValid() && !back) m_backSince.invalidate(), now = true;     // there: once more, at its place
+    const bool early = !now && !back && m_sinceDrawn.isValid() && m_sinceDrawn.elapsed() < Early;
     const bool seen = now || back || away() >= Seen;
     if (t >= 1 && !back && !(seen && early)) move(false);
     if (!seen || early) return;
@@ -305,6 +335,7 @@ void MapCanvas::setFollow(bool on) {
         m_awayLatitude = at.first - m_shown.latitude, m_awayLongitude = at.second - m_shown.longitude;
         m_backSince.start();
         move(true);
+        tick();
     }
     m_follow = on;
     if (on) camera();

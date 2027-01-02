@@ -65,7 +65,6 @@ Item {
         Behavior on pitch { NumberAnimation { duration: 300 } }
         Behavior on turned { NumberAnimation { duration: 400 } }
     }
-    FrameAnimation { running: canvas.moving && map.visible; onTriggered: canvas.step() }
 
     // The vehicle, or the last place it is known to have been.
     Item {

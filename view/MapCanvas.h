@@ -56,7 +56,6 @@ public:
     double bearing() const;
     int drawn() const { return m_drawn; }
 
-    Q_INVOKABLE void step() { advance(false); }             // once a frame while `moving`; not each one is drawn
     Q_INVOKABLE void drag(QPointF by);                      // a hand on the map: it no longer follows
     Q_INVOKABLE void pinch(double by, QPointF about);
     Q_INVOKABLE void overview();                            // the whole route
@@ -92,7 +91,10 @@ private:
     void drawRoute();
     void onChange(QMapLibre::Map::MapChange change);
     void move(bool on);
+    void tick();
     void advance(bool now);
+    void step(bool now);
+    double travel();
     double away() const;
     void want();
 
@@ -109,8 +111,8 @@ private:
     Place m_from, m_to, m_shown;
     std::optional<Place> m_pictured;                        // as the map has it, for its next picture
     double m_awayLatitude = 0, m_awayLongitude = 0;  // of the camera from the vehicle, when following began again
-    QElapsedTimer m_since, m_backSince, m_sinceDrawn;
-    QTimer m_later;
+    QElapsedTimer m_since, m_backSince, m_sinceDrawn, m_clock;
+    QTimer m_next, m_later;
     bool m_wanted = false;
     qint64 m_span = 0;
     std::atomic<int> m_drawn = 0;  // by the drawing thread
