@@ -1,4 +1,4 @@
-form: 2   # of nina/, as the specification of her plugins counts them (8.11)
+form: 4   # of nina/, as the specification of her plugins counts them (8.11)
 # Nina's tools of the navigation. One call goes there: it searches, chooses, works out the way and starts, or says what to ask. What a
 # person says to her is their word for both, the search and the start; on the screen the two stay apart.
 state: {request: NavTripNow, reply: NavTrip}
@@ -6,14 +6,14 @@ tools:
   - name: navigation_go
     request: NavGoTo
     reply: NavTripAnswer
-    description: "Drive there: finds the place and starts guidance at once, in one call. A town, an address, a sight, a shop, a kind of place (fuel, parking), or a saved one (\"home\", \"the last one\"). While it guides elsewhere, this is the new destination."
+    description: "Drive there: finds the place and starts guidance at once, also while it guides elsewhere. A town, an address, a sight, a shop, a kind of place (fuel, parking), or a saved one (\"home\", \"the last one\")."
     fields:
-      place: {description: "as they said it: a town, sight, shop, kind of place or saved name; no address"}
+      place: {description: "as they said it; no address"}
       street: {description: "of an address, without the number"}
       number: {description: "the house number, as 12A"}
       town: {description: "if they said one"}
-      near: {description: "for a kind of place: near the car, or near where it is guiding to"}
-      choice: {description: "their answer to the last question: the number of one of `choices`, and nothing else with it"}
+      near: {description: "for a kind of place"}
+      choice: {description: "their answer to your question: the number of one of `choices`, and nothing else with it"}
       stop_on_way: {description: "true: stop there, then go on to where it is guiding to"}
     deadline_ms: 3000
     sent:
@@ -37,21 +37,26 @@ tools:
   - name: navigation_stop
     request: NavEnd
     reply: NavTripAnswer
-    description: "Stop guiding."
     deadline_ms: 1000
   - name: navigation_save
     request: NavSave
     reply: NavTripAnswer
-    description: "Save a place under a name: an address or a place as for navigation_go, or `here`; with none of them, where it is guiding to."
     fields:
-      name: {required: true, description: "as home, work or grandma"}
-      here: {description: "true: where the car is now"}
-      choice: {description: "the number of one of `choices`, after a question"}
+      name: {required: true}
     deadline_ms: 3000
   - name: navigation_forget
     request: NavUnsave
     reply: NavTripAnswer
-    description: "Forget a saved place by its name; \"last\": where it guided to before."
     fields:
-      name: {required: true, description: "one of `saved`, or last"}
+      name: {required: true}
     deadline_ms: 1000
+together:   # her voice has these as one tool; each is still its own deed to her rules
+  - name: navigation_do
+    description: "Stop guiding; save a place under a name, or forget a saved one."
+    by: what
+    of: {stop: navigation_stop, save: navigation_save, forget: navigation_forget}
+    fields:
+      what: {description: "stop: the guidance; save: a place as for navigation_go, or `here`; with neither, where it is guiding to"}
+      name: {description: "to save: as home, work or grandma; to forget: one of `saved`, or last, where it guided to before"}
+      here: {description: "true: where the car is now"}
+      choice: {description: "the number of one of `choices`, after a question"}
